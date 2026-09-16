@@ -1,0 +1,105 @@
+# Employee Internal Transfer — full stack.
+#
+#   docker compose up -d --build
+#
+# Brings up PostgreSQL, applies every migration in order, starts the API, and serves the portal.
+# Open http://localhost:8080 once the stack reports healthy.
+#
+# This is a DEMO stack. The API runs with development portal auth enabled so the journey can be
+# walked without the hosting portal's identity provider, and the database is seeded with the local
+# demo employees from migration 007. See the notes under the `api` service before reusing any of
+# this outside a local machine.
+
+name: employee-internal-transfer
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: employee-transfer-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: employee_transfer
+      POSTGRES_PASSWORD: employee_transfer
+      POSTGRES_DB: employee_transfer
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18 images expect a single mount at /var/lib/postgresql; they store the cluster in a
+      # major-version subdirectory beneath it. Mounting /var/lib/postgresql/data breaks startup.
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U employee_transfer -d employee_transfer"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Applies migrations in filename order, then exits. Every migration is idempotent
+  # (IF NOT EXISTS / ON CONFLICT DO NOTHING), so re-running on an existing volume is safe.
+  migrate:
+    image: postgres:18-alpine
+    container_name: employee-transfer-migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: employee_transfer
+    volumes:
+      - ./employee-internal-transfer-starter/apps/api/migrations:/migrations:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for file in /migrations/*.sql; do
+          echo "applying $$(basename $$file)"
+          psql -h postgres -U employee_transfer -d employee_transfer -v ON_ERROR_STOP=1 -f "$$file"
+        done
+        echo "all migrations applied"
+    restart: "no"
+
+  api:
+    build:
+      context: ./employee-internal-transfer-starter
+      dockerfile: apps/api/Dockerfile
+    container_name: employee-transfer-api
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://employee_transfer:employee_transfer@postgres:5432/employee_transfer
+      PORT: "4000"
+      # Demo only. Set NODE_ENV=production (or DEV_AUTH_ENABLED=false) to turn development auth off;
+      # the portal's authentication adapter is then responsible for populating the request identity.
+      NODE_ENV: development
+      DEV_AUTH_ENABLED: "true"
+      DEV_AUTH_USER_ID: local-employee
+      DEV_AUTH_PERMISSIONS: employee.import,transfer.orchestrate
+      CORS_ORIGIN: http://localhost:8080
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  web:
+    build:
+      context: ./employee-internal-transfer-starter
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Relative base URL: nginx proxies /api to the api service, so there is no cross-origin call.
+        VITE_API_BASE_URL: /api
+        # Demo only: renders the "acting as" actor switcher. Build with false for a real deployment.
+        VITE_DEV_AUTH_ENABLED: "true"
+    container_name: employee-transfer-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+volumes:
+  postgres_data:

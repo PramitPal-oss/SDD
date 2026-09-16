@@ -1,0 +1,85 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1f2937;
+  background: #f3f6fb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+.shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.card {
+  width: min(720px, 100%);
+  background: white;
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+  padding: 32px;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+h1 {
+  margin: 0 0 16px;
+}
+
+p {
+  line-height: 1.6;
+}
+
+form { display: grid; gap: 12px; margin-top: 24px; }
+label { font-weight: 700; }
+input[type="file"] { padding: 12px; border: 1px solid #94a3b8; border-radius: 8px; }
+button { justify-self: start; border: 0; border-radius: 8px; padding: 12px 18px; background: #1d4ed8; color: white; font-weight: 700; cursor: pointer; }
+button:disabled { cursor: wait; opacity: 0.65; }
+button.secondary { background: #e2e8f0; color: #1e293b; }
+.result { margin-top: 20px; padding: 12px; border-radius: 8px; background: #eff6ff; }
+.validation-errors { margin-top: 20px; padding: 16px; border-radius: 8px; color: #991b1b; background: #fef2f2; }
+.validation-errors h2 { margin-top: 0; font-size: 1rem; }
+
+select, input[type="date"], textarea { padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; font: inherit; }
+textarea { min-height: 88px; resize: vertical; }
+
+.layout { width: min(820px, 100%); display: grid; gap: 16px; }
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav-item { background: #e2e8f0; color: #1e293b; }
+.nav-item.active { background: #1d4ed8; color: white; }
+
+.approval-list, .transfer-list, .pending-actions { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.approval-list li, .transfer-list li { display: grid; gap: 8px; padding: 14px; border: 1px solid #dbe3ef; border-radius: 10px; }
+.pending-actions li { padding: 10px 14px; border-radius: 8px; background: #eff6ff; }
+.status-chip { justify-self: start; padding: 4px 10px; border-radius: 999px; background: #eff6ff; font-size: 0.85rem; font-weight: 700; }
+
+.journey { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.journey li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: 8px; background: #f8fafc; border-left: 4px solid #cbd5f5; }
+.journey li[data-status="COMPLETED"] { border-left-color: #16a34a; }
+.journey li[data-status="PENDING"] { border-left-color: #f59e0b; }
+.journey li[data-status="FAILED"] { border-left-color: #dc2626; }
+.journey li[data-status="NOT_REQUIRED"] { color: #64748b; }
+
+dl { display: grid; grid-template-columns: minmax(160px, auto) 1fr; gap: 8px 16px; margin: 16px 0 0; }
+dt { font-weight: 700; }
+dd { margin: 0; }
+
+.approval-detail, .transfer-progress { display: grid; gap: 8px; }
+.approval-detail button, .transfer-progress button { justify-self: start; }

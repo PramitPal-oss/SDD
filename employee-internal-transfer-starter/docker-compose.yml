@@ -1,0 +1,28 @@
+# Database only, for local development with `npm run dev`.
+#
+# For the whole application in containers (database + API + portal, migrations applied
+# automatically) use the compose file at the repository root instead.
+#
+# Both files publish port 5432 and use the same container name, so run one or the other, not both.
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: employee-transfer-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: employee_transfer
+      POSTGRES_PASSWORD: employee_transfer
+      POSTGRES_DB: employee_transfer
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U employee_transfer -d employee_transfer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
