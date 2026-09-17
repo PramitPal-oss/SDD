@@ -10,9 +10,11 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   EMPLOYEE_IMPORT_MAX_FILE_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
   EMPLOYEE_IMPORT_MAX_ROWS: z.coerce.number().int().positive().default(10_000),
-  DEV_AUTH_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
-  DEV_AUTH_USER_ID: z.string().min(1).default('local-admin'),
-  DEV_AUTH_PERMISSIONS: z.string().default('employee.import')
+  // Portal session authentication (ADR-0001). Off by default: behind the hosting portal, its
+  // authentication adapter is the only identity source and no sign-in route is registered.
+  PORTAL_SESSION_AUTH_ENABLED: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+  PORTAL_SESSION_TTL_HOURS: z.coerce.number().positive().default(8),
+  PORTAL_SESSION_COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true')
 });
 
 export const env = envSchema.parse(process.env);

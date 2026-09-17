@@ -13,9 +13,7 @@ COPY apps/web ./apps/web
 # Vite inlines these at build time, so they are build arguments rather than runtime environment.
 # The default base URL is relative: nginx proxies /api to the api service.
 ARG VITE_API_BASE_URL=/api
-ARG VITE_DEV_AUTH_ENABLED=false
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-ENV VITE_DEV_AUTH_ENABLED=$VITE_DEV_AUTH_ENABLED
 
 RUN npm run build --workspace apps/web
 

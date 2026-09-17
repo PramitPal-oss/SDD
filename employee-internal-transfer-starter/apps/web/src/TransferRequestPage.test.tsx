@@ -18,24 +18,41 @@ function renderPage(overrides: Partial<Parameters<typeof TransferRequestPage>[0]
   return props;
 }
 
+/*
+ * The selects are listbox-based controls rather than native <select> elements (ADR-0002), so a
+ * choice is made the way a user makes it: open the control, then pick the option by its name.
+ */
+async function chooseOption(field: RegExp, optionName: string) {
+  await userEvent.click(await screen.findByRole('combobox', { name: field }));
+  await userEvent.click(await screen.findByRole('option', { name: optionName }));
+}
+
 async function fillValidForm() {
-  await userEvent.selectOptions(await screen.findByLabelText(/proposed department/i), 'dept-2');
-  await userEvent.selectOptions(screen.getByLabelText(/proposed location/i), 'loc-2');
-  await userEvent.selectOptions(screen.getByLabelText(/proposed role/i), 'role-1');
+  await chooseOption(/proposed department/i, 'Finance');
+  await chooseOption(/proposed location/i, 'Kolkata');
+  await chooseOption(/proposed role/i, 'Senior Engineer');
   await userEvent.type(screen.getByLabelText(/effective date/i), '2999-10-01');
 }
 
 describe('employee-transfer-request.T10/T11 transfer request form', () => {
   it('UT02 — loads organisational options into the selectors', async () => {
     renderPage();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: /proposed department/i }));
     expect(await screen.findByRole('option', { name: 'Engineering' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Kolkata' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Senior Engineer' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('combobox', { name: /proposed location/i }));
+    expect(await screen.findByRole('option', { name: 'Kolkata' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('combobox', { name: /proposed role/i }));
+    expect(await screen.findByRole('option', { name: 'Senior Engineer' })).toBeInTheDocument();
   });
 
   it('UT05/UT06 — blocks submission when mandatory fields are missing', async () => {
     const { submitTransferRequest } = renderPage();
-    await screen.findByLabelText(/proposed department/i);
+    await screen.findByRole('combobox', { name: /proposed department/i });
     await userEvent.click(screen.getByRole('button', { name: /submit transfer request/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/complete all required fields/i);
     expect(submitTransferRequest).not.toHaveBeenCalled();

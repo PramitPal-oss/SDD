@@ -1,5 +1,14 @@
 # Integration Test Cases: Employee Internal Transfer Journey
 
+## Precondition — signed-in actor
+
+Every scenario below assumes the acting user has signed in and holds the role the step requires
+(`.ai-context/test_cases/portal-authentication.test_cases.md`). Switching actor means signing out
+and signing in as the next portal user, not changing a request header.
+
+Employee data import is performed by the `SUPER_ADMIN` actor only; the Employee, Manager and HR
+actors receive `403` from the import API.
+
 ## Cross-Feature Cases
 | ID | Scenario | Expected |
 |---|---|---|

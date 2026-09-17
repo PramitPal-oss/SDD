@@ -78,11 +78,15 @@ The architecture intentionally keeps external systems behind integration boundar
 - React Router
 - TanStack Query
 - Axios
+- Tailwind CSS (styling) — see `adr/ADR-0002-tailwind-shadcn-design-system.md`
+- shadcn/ui components, vendored into `src/components/ui/` and built on Radix UI primitives
 
 ### Responsibilities
 
 The frontend is responsible for:
 
+- Presenting the sign-in screen and holding the signed-in session.
+- Presenting only the screens permitted by the signed-in user's roles.
 - Displaying transfer request forms.
 - Displaying organisational selection data.
 - Submitting transfer requests.
@@ -97,6 +101,7 @@ The frontend is responsible for:
 
 TanStack Query manages server-derived state such as:
 
+- The signed-in session.
 - Transfer requests.
 - Request details.
 - Organisational reference data.
@@ -105,6 +110,18 @@ TanStack Query manages server-derived state such as:
 
 The frontend must not duplicate backend workflow state as an independent source of truth.
 
+The cached server state is cleared on sign-out and whenever a request reports the session has ended,
+so one viewer's data can never be rendered to the next.
+
+### Component Layer
+
+Interface primitives live in `src/components/ui/` and are composed by feature screens. A screen must
+not restyle a primitive; a new visual variant is added to the primitive itself. Design tokens are
+declared once in `src/styles.css`.
+
+Radix UI supplies the keyboard interaction, focus management and `aria` wiring for the interactive
+controls, so accessibility behaviour is not re-implemented per screen.
+
 ### API Communication
 
 Axios is used for REST communication with the backend.
@@ -112,7 +129,8 @@ Axios is used for REST communication with the backend.
 The API layer should centralise:
 
 - Base configuration.
-- Authentication handling.
+- Credentialed requests, so the session cookie accompanies every call.
+- Authentication handling, including returning the user to sign-in when a session has ended.
 - Common error mapping.
 - Request/response typing.
 
@@ -207,34 +225,58 @@ External integration details must not leak into the transfer domain.
 
 ## 5. Authentication Architecture
 
-Authentication is provided by the existing One-Point Employee Portal.
-
 The Internal Transfer module does not implement:
 
 - User registration.
 - Password management.
+- Credential verification.
 - Account creation.
-- A separate authentication system.
+- Identity provisioning.
 
-The backend receives an authenticated user context from the existing portal authentication mechanism.
-
-Conceptually:
+There are two identity sources, and exactly one is active in a given deployment. Both produce the
+same authenticated user context, so nothing downstream of the middleware knows which authenticated
+the request.
 
 ```text
-Authenticated Portal User
-          │
-          ▼
-Authentication Middleware
-          │
-          ▼
-Authenticated User Context
-          │
-          ├── Employee ID
-          ├── User ID
-          └── Role / permissions
+  ┌─ Integrated deployment ──────────┐   ┌─ Assessment deployment ─────────────┐
+  │ Hosting portal's authentication  │   │ Portal session authentication       │
+  │ adapter verifies the session     │   │ (PORTAL_SESSION_AUTH_ENABLED=true)  │
+  └──────────────┬───────────────────┘   └──────────────┬──────────────────────┘
+                 │                                      │
+                 └──────────────┬───────────────────────┘
+                                ▼
+                    Authenticated User Context
+                                │
+                                ├── Portal User ID
+                                ├── Employee ID
+                                └── Roles / permissions
+                                │
+                                ▼
+                     Deny-by-default guards
 ```
 
-For local assessment/demo execution, authenticated users and employee data may be represented using controlled seed/import data.
+### Portal Session Authentication
+
+Established by `adr/ADR-0001-portal-session-authentication.md` under the `constitution.md` §5
+provision for the project explicitly establishing another mechanism. It exists so the journey can be
+demonstrated where no hosting portal is present.
+
+- Sign-in performs **identity selection against employee master data**, not credential verification.
+  A portal user absent from employee master data, or holding no role, cannot sign in.
+- A session is a row in `portal_sessions`, carrying an absolute expiry and a revocation timestamp.
+- The session token is opaque and high-entropy, delivered in an `HttpOnly`, `SameSite=Lax` cookie,
+  and persisted only as a SHA-256 hash.
+- The mechanism is gated by `PORTAL_SESSION_AUTH_ENABLED`. When disabled, no sign-in route is
+  registered and the hosting portal's adapter is the only identity source.
+
+No request header can assert an identity. The former `x-dev-user` development header was removed
+rather than disabled.
+
+### Fail-closed rule
+
+An absent, unknown, revoked or expired session produces **no identity**, not an error, and the
+deny-by-default guards return 401. A failure to reach the database during session resolution fails
+closed rather than continuing unauthenticated.
 
 ---
 
@@ -247,12 +289,25 @@ Role and ownership checks are required before performing workflow actions.
 Conceptual roles include:
 
 ```text
-EMPLOYEE
-MANAGER
-HR
-ORG_ADMIN
-SYSTEM
+EMPLOYEE      raises and tracks their own transfer requests
+MANAGER       confirms requests assigned to them
+HR            validates and approves requests awaiting HR action
+SUPER_ADMIN   administers employee master data
+SYSTEM        downstream/organisational fulfilment processing
 ```
+
+Permissions are derived from persisted role assignments through the `role_permissions` table, never
+from environment configuration:
+
+| Role | Permissions |
+|---|---|
+| `EMPLOYEE` | `transfer.request` |
+| `MANAGER` | `transfer.approve.manager` |
+| `HR` | `transfer.approve.hr` |
+| `SUPER_ADMIN` | `employee.import`, `transfer.orchestrate` |
+
+A user holding several roles receives the union of their permissions. A caller can never supply or
+influence the roles a session receives.
 
 Examples:
 
@@ -261,7 +316,9 @@ Examples:
 - HR may perform HR workflow actions.
 - Organisational administration/system processing may perform organisational fulfilment actions.
 
-Frontend role checks are for presentation only and are not security controls.
+Frontend role checks are for presentation only and are not security controls. Navigation is chosen
+from the roles held, so an unpermitted screen is never mounted — but the backend refuses the action
+regardless of what the interface displayed.
 
 ---
 
@@ -810,8 +867,11 @@ The following decisions are currently in force:
 | Primary datastore       | PostgreSQL                                                  |
 | Redis                   | Transient concerns only when justified                      |
 | API style               | REST + JSON                                                 |
-| Authentication          | Existing One-Point Portal authentication                    |
-| Authorization           | Backend-enforced RBAC + ownership/stakeholder validation    |
+| Styling                 | Tailwind CSS v4 with tokenised theme (ADR-0002)             |
+| Component layer         | shadcn/ui vendored into the repository, on Radix UI         |
+| Authentication          | Portal adapter, or portal session authentication (ADR-0001) |
+| Session storage         | PostgreSQL `portal_sessions`; hashed token in HttpOnly cookie |
+| Authorization           | Backend-enforced RBAC from persisted role permissions + ownership/stakeholder validation |
 | Architecture            | Modular layered architecture                                |
 | Workflow                | Explicit persisted state transitions                        |
 | External systems        | Isolated through integration adapters                       |
@@ -914,3 +974,94 @@ Completion confirmation is portal-only. A notification is a consequence of a com
 ### 25.6 Verified against live PostgreSQL
 
 The full chain — import → submit → manager approval → HR approval → downstream fulfilment → completion → confirmation — was executed against PostgreSQL 18 with all seven migrations applied. That run caught two defects that mocked repository tests could not: a bind parameter reused in two type contexts, and `DATE` values shifted a day backwards by UTC formatting. Both are fixed, and the date rule is now covered by `lib/dates.test.ts`.
+
+---
+
+## 26. Portal Authentication — Implemented Design
+
+Implemented inside the existing API and web applications. No new service or datastore was
+introduced; PostgreSQL remains the system of record. See
+`adr/ADR-0001-portal-session-authentication.md` and
+`specs/portal-authentication.spec.md`.
+
+### 26.1 API surface
+
+| API | Method | Path | Authentication |
+|---|---|---|---|
+| `portal-authentication.API01` | GET | `/api/v1/auth/accounts` | None — reachable before sign-in |
+| `portal-authentication.API02` | POST | `/api/v1/auth/session` | None — establishes the session |
+| `portal-authentication.API03` | GET | `/api/v1/auth/session` | Session cookie |
+| `portal-authentication.API04` | DELETE | `/api/v1/auth/session` | Session cookie (optional) |
+
+The router is registered only when `PORTAL_SESSION_AUTH_ENABLED=true`. When it is false the paths
+fall through to the standard not-found handler.
+
+### 26.2 Data model
+
+```text
+role_permissions          portal_sessions
+├── role_id   → roles     ├── id
+└── permission            ├── token_hash   (unique, SHA-256 hex)
+                          ├── employee_id  → employees
+                          ├── portal_user_id
+                          ├── created_at
+                          ├── expires_at
+                          └── revoked_at
+```
+
+Migrations `008_portal_sessions.sql` (schema and role permissions) and
+`009_local_demo_super_admin.sql` (local demo fixture only).
+
+### 26.3 Session resolution
+
+Resolution is one indexed lookup on `token_hash`, with revocation and expiry evaluated in SQL and
+the role-derived permissions aggregated in the same query. Authenticating a request therefore costs
+a single round trip, and no caller can forget to check whether a session is still usable.
+
+### 26.4 Module layout
+
+```text
+apps/api/src/features/portal-session/
+├── portal-session.routes.ts       API01–API04
+├── portal-session.middleware.ts   cookie → req.portalIdentity
+├── portal-session.mount.ts        configuration gate
+├── portal-session.service.ts      sign-in, resolve, sign-out
+├── portal-session.repository.ts   parameterised SQL
+├── portal-session.tokens.ts       generation and hashing
+├── portal-session.cookies.ts      cookie serialisation and parsing
+├── portal-session.roles.ts        role presentation
+├── portal-session.errors.ts       single indistinguishable failure
+└── portal-session.types.ts
+```
+
+### 26.5 Verified against live PostgreSQL
+
+Verified on 2026-09-17 against the full containerised stack: unauthenticated requests refused;
+`x-dev-user` not honoured; sign-in as each seeded portal user; a Super Administrator import of an
+employee workbook succeeding while the same upload from an Employee session returned 403; sign-in
+bodies supplying `roles`/`permissions` ignored; sign-out revoking the session and a replayed cookie
+refused.
+
+---
+
+## 27. Design System — Implemented Design
+
+Established by `adr/ADR-0002-tailwind-shadcn-design-system.md`.
+
+```text
+apps/web/src/
+├── styles.css              design tokens + Tailwind entry point
+├── lib/utils.ts            cn() class composition
+├── components/ui/          vendored shadcn/ui primitives
+│   ├── alert, badge, button, card, input, label,
+│   └── select, separator, skeleton, textarea
+├── components/AppShell.tsx header, identity display, role-aware navigation
+└── features/…              screens compose the primitives
+```
+
+Tokens are declared as CSS custom properties on `:root` and exposed through `@theme inline`, with a
+dark variant, so the palette changes in one place. Per-screen CSS rules no longer exist.
+
+Radix primitives are not native form controls, so tests drive them by role and accessible name and
+the Vitest setup file provides the pointer and layout shims jsdom lacks. What the tests assert —
+user-observable behaviour — is unchanged.

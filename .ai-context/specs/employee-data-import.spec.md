@@ -6,7 +6,7 @@
 
 ## Status
 
-Approved v1.2 — downloadable template added 2026-08-27
+Approved v1.3 — access bound to the `SUPER_ADMIN` role 2026-09-17 (v1.2: downloadable template, 2026-08-27)
 
 ## Linked BRD
 
@@ -49,6 +49,8 @@ For this assessment, employee/master data will therefore be provisioned through 
 - `.ai-context/project_context.md`
 - `.ai-context/architecture.md`
 - `.ai-context/BRD.md`
+- `.ai-context/specs/portal-authentication.spec.md` — supplies the authenticated identity and the
+  `SUPER_ADMIN` role that holds `employee.import`
 
 ### Enables
 
@@ -225,6 +227,10 @@ No request body. Authentication and the `employee.import` permission are require
 **When** the user attempts to access or invoke employee import  
 **Then** the system shall deny the operation and shall not modify employee data.
 
+The `employee.import` permission is held only by the `SUPER_ADMIN` role (BR-027, BUS-RULE-025).
+Employee, Manager and HR users therefore hold no route to this capability, and the denial is
+enforced by the backend regardless of what the interface presented.
+
 ---
 
 ## employee-data-import.AC3 — Mandatory Column Validation
@@ -313,6 +319,8 @@ No request body. Authentication and the `employee.import` permission are require
 |---|---|---|---|
 | employee-data-import.UT01 | AC1 | Authorised administrator uploads valid `.xlsx` file | Upload is accepted |
 | employee-data-import.UT02 | AC2 | User without import permission invokes import API | Request rejected; employee data unchanged |
+| employee-data-import.UT02a | AC2 | `EMPLOYEE`, `MANAGER` or `HR` session invokes the import API directly | `403`; employee data unchanged |
+| employee-data-import.UT02b | AC2 | `SUPER_ADMIN` session invokes the import API | Request authorised |
 | employee-data-import.UT03 | AC3 | Workbook does not contain Employee ID column | Import rejected with missing-column error |
 | employee-data-import.UT04 | AC4 | Employee row has no corporate email | Import rejected with row and field information |
 | employee-data-import.UT05 | AC5 | Two rows contain same Employee ID | Import rejected with duplicate error |
@@ -383,7 +391,8 @@ In particular:
 
 This feature depends on:
 
-- existing One-Point Employee Portal authentication;
+- an authenticated identity, from either the hosting portal's authentication adapter or portal
+  session authentication (`.ai-context/specs/portal-authentication.spec.md`);
 - portal authorisation/role model;
 - organisational department/business-unit master data;
 - location master data;
@@ -397,7 +406,7 @@ This feature depends on:
 
 Approved for the initial implementation on 2026-08-27:
 
-1. Access is granted by the dedicated `employee.import` portal permission; it is not inferred from a broad role name.
+1. Access is granted by the dedicated `employee.import` portal permission; it is not inferred from a broad role name. Amended 2026-09-17: that permission is carried by the `SUPER_ADMIN` role through the persisted `role_permissions` mapping, replacing the previous `DEV_AUTH_PERMISSIONS` environment variable, which granted it to every actor.
 2. A workbook may contain at most 10,000 employee rows. The value is server-configurable through `EMPLOYEE_IMPORT_MAX_ROWS`.
 3. A workbook may be at most 10 MiB. The value is server-configurable through `EMPLOYEE_IMPORT_MAX_FILE_BYTES`.
 4. An Employee ID already present in PostgreSQL rejects the complete import.

@@ -5,10 +5,13 @@
 # Brings up PostgreSQL, applies every migration in order, starts the API, and serves the portal.
 # Open http://localhost:8080 once the stack reports healthy.
 #
-# This is a DEMO stack. The API runs with development portal auth enabled so the journey can be
-# walked without the hosting portal's identity provider, and the database is seeded with the local
-# demo employees from migration 007. See the notes under the `api` service before reusing any of
-# this outside a local machine.
+# This is a DEMO stack. The API runs with portal session authentication enabled so the journey can
+# be walked without the hosting portal's identity provider, and the database is seeded with the local
+# demo employees from migrations 007 and 009. See the notes under the `api` service before reusing
+# any of this outside a local machine.
+#
+# Sign in at http://localhost:8080 as any seeded portal user. Only the Super Administrator
+# (Priya Nair) can import employee data; see .ai-context/adr/ADR-0001-portal-session-authentication.md.
 
 name: employee-internal-transfer
 
@@ -68,12 +71,15 @@ services:
     environment:
       DATABASE_URL: postgresql://employee_transfer:employee_transfer@postgres:5432/employee_transfer
       PORT: "4000"
-      # Demo only. Set NODE_ENV=production (or DEV_AUTH_ENABLED=false) to turn development auth off;
-      # the portal's authentication adapter is then responsible for populating the request identity.
       NODE_ENV: development
-      DEV_AUTH_ENABLED: "true"
-      DEV_AUTH_USER_ID: local-employee
-      DEV_AUTH_PERMISSIONS: employee.import,transfer.orchestrate
+      # Assessment deployment only (ADR-0001). Set PORTAL_SESSION_AUTH_ENABLED=false behind the
+      # hosting portal: its authentication adapter then populates the request identity and no
+      # sign-in route is registered at all. Permissions come from role assignments in the database,
+      # never from this file.
+      PORTAL_SESSION_AUTH_ENABLED: "true"
+      PORTAL_SESSION_TTL_HOURS: "8"
+      # The portal is served over plain HTTP locally; set to "true" when serving over TLS.
+      PORTAL_SESSION_COOKIE_SECURE: "false"
       CORS_ORIGIN: http://localhost:8080
     ports:
       - "4000:4000"
@@ -89,10 +95,9 @@ services:
       context: ./employee-internal-transfer-starter
       dockerfile: apps/web/Dockerfile
       args:
-        # Relative base URL: nginx proxies /api to the api service, so there is no cross-origin call.
+        # Relative base URL: nginx proxies /api to the api service, so there is no cross-origin
+        # call and the session cookie is same-origin.
         VITE_API_BASE_URL: /api
-        # Demo only: renders the "acting as" actor switcher. Build with false for a real deployment.
-        VITE_DEV_AUTH_ENABLED: "true"
     container_name: employee-transfer-web
     restart: unless-stopped
     depends_on:

@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Check, Inbox, X } from 'lucide-react';
 import type { AxiosError } from 'axios';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import {
   approveRequest as defaultApprove,
   loadApprovalView as defaultLoadView,
@@ -15,6 +23,15 @@ interface Props {
   loadApprovalView?: (requestId: string) => Promise<ApprovalView>;
   approveRequest?: (requestId: string, comment?: string) => Promise<DecisionResult>;
   rejectRequest?: (requestId: string, comment: string) => Promise<DecisionResult>;
+}
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 py-2 sm:grid-cols-[180px_1fr] sm:gap-4">
+      <dt className="text-muted-foreground text-sm font-medium">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </div>
+  );
 }
 
 export function ApprovalPage({
@@ -91,50 +108,125 @@ export function ApprovalPage({
   };
 
   return (
-    <section className="card">
-      <p className="eyebrow">Approvals</p>
-      <h1>Internal transfer approvals</h1>
+    <Card>
+      <CardHeader>
+        <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+          Approvals
+        </p>
+        <CardTitle>Internal transfer approvals</CardTitle>
+        {!selected && (
+          <CardDescription>Transfer requests waiting for your decision.</CardDescription>
+        )}
+      </CardHeader>
 
-      {message && <p role="alert" className="result">{message}</p>}
+      <CardContent className="flex flex-col gap-5">
+        {message && (
+          <Alert variant="destructive">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        )}
 
-      {loaded && pending.length === 0 && !selected && (
-        <p>No transfer requests are waiting for your action.</p>
-      )}
+        {loaded && pending.length === 0 && !selected && (
+          <div className="text-muted-foreground flex flex-col items-center gap-2 py-8 text-center">
+            <Inbox className="size-8" />
+            <p>No transfer requests are waiting for your action.</p>
+          </div>
+        )}
 
-      {!selected && pending.length > 0 && (
-        <ul className="approval-list">
-          {pending.map((item) => (
-            <li key={item.requestId}>
-              <strong>{item.requestId}</strong> — {item.employeeName} → {item.proposedDepartment}, {item.proposedLocation} ({item.proposedRole}), effective {item.effectiveDate}
-              <button type="button" onClick={() => void open(item.requestId)}>Review {item.requestId}</button>
-            </li>
-          ))}
-        </ul>
-      )}
+        {!selected && pending.length > 0 && (
+          <ul className="flex flex-col gap-3">
+            {pending.map((item) => (
+              <li
+                key={item.requestId}
+                className="hover:bg-accent/40 flex flex-col gap-3 rounded-lg border p-4 transition-colors sm:flex-row sm:items-center"
+              >
+                <div className="flex-1 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">{item.requestId}</span>
+                    <Badge variant="secondary">{item.employeeName}</Badge>
+                  </div>
+                  <p className="text-muted-foreground text-sm">
+                    {item.proposedDepartment}, {item.proposedLocation} ({item.proposedRole}),
+                    effective {item.effectiveDate}
+                  </p>
+                </div>
+                <Button type="button" variant="outline" onClick={() => void open(item.requestId)}>
+                  Review {item.requestId}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      {selected && (
-        <div className="approval-detail">
-          <h2>{selected.requestId}</h2>
-          <p>{selected.employee.name} ({selected.employee.employeeId})</p>
-          <dl>
-            <dt>Current</dt>
-            <dd>{selected.employee.currentDepartment} · {selected.employee.currentLocation} · {selected.employee.currentRole}</dd>
-            <dt>Proposed</dt>
-            <dd>{selected.proposedTransfer.department} · {selected.proposedTransfer.location} · {selected.proposedTransfer.role}</dd>
-            <dt>Effective date</dt>
-            <dd>{selected.proposedTransfer.effectiveDate}</dd>
-            {selected.proposedTransfer.reason && (<><dt>Employee reason</dt><dd>{selected.proposedTransfer.reason}</dd></>)}
-            {selected.managerApprovalCompleted && (<><dt>Manager approval</dt><dd>Completed</dd></>)}
-          </dl>
+        {selected && (
+          <div className="flex flex-col gap-5">
+            <div>
+              <h2 className="text-lg font-semibold">{selected.requestId}</h2>
+              <p className="text-muted-foreground text-sm">
+                {selected.employee.name} ({selected.employee.employeeId})
+              </p>
+            </div>
 
-          <label htmlFor="decision-comment">Decision comment (required to reject)</label>
-          <textarea id="decision-comment" maxLength={1000} value={comment} disabled={busy} onChange={(event) => setComment(event.target.value)} />
+            <Separator />
 
-          <button type="button" disabled={busy} onClick={() => void decide('APPROVE')}>{busyAction === 'APPROVE' ? 'Submitting…' : 'Approve'}</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void decide('REJECT')}>{busyAction === 'REJECT' ? 'Submitting…' : 'Reject'}</button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => { setSelected(null); setMessage(''); }}>Back</button>
-        </div>
-      )}
-    </section>
+            <dl className="divide-y">
+              <DetailRow label="Current">
+                {selected.employee.currentDepartment} · {selected.employee.currentLocation} ·{' '}
+                {selected.employee.currentRole}
+              </DetailRow>
+              <DetailRow label="Proposed">
+                {selected.proposedTransfer.department} · {selected.proposedTransfer.location} ·{' '}
+                {selected.proposedTransfer.role}
+              </DetailRow>
+              <DetailRow label="Effective date">{selected.proposedTransfer.effectiveDate}</DetailRow>
+              {selected.proposedTransfer.reason && (
+                <DetailRow label="Employee reason">{selected.proposedTransfer.reason}</DetailRow>
+              )}
+              {selected.managerApprovalCompleted && (
+                <DetailRow label="Manager approval">
+                  <Badge variant="success">Completed</Badge>
+                </DetailRow>
+              )}
+            </dl>
+
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="decision-comment">Decision comment (required to reject)</Label>
+              <Textarea
+                id="decision-comment"
+                maxLength={1000}
+                value={comment}
+                disabled={busy}
+                onChange={(event) => setComment(event.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" disabled={busy} onClick={() => void decide('APPROVE')}>
+                <Check className="size-4" />
+                {busyAction === 'APPROVE' ? 'Submitting…' : 'Approve'}
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={busy}
+                onClick={() => void decide('REJECT')}
+              >
+                <X className="size-4" />
+                {busyAction === 'REJECT' ? 'Submitting…' : 'Reject'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => { setSelected(null); setMessage(''); }}
+              >
+                <ArrowLeft className="size-4" />
+                Back
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

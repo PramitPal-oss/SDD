@@ -7,3 +7,9 @@ coverage/
 .vite/
 .DS_Store
 *.log
+
+# Build artefacts that were previously committed by mistake. A stale vite.config.js
+# shadows vite.config.ts in Vite's config resolution order.
+*.tsbuildinfo
+apps/web/vite.config.js
+apps/web/vite.config.d.ts

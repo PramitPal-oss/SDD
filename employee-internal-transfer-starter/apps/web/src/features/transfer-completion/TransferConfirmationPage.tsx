@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
+import { PartyPopper } from 'lucide-react';
 import type { AxiosError } from 'axios';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
 import {
   loadTransferConfirmation as defaultLoadConfirmation,
   type TransferConfirmation
@@ -8,6 +13,17 @@ import {
 interface Props {
   requestId: string;
   loadConfirmation?: (requestId: string) => Promise<TransferConfirmation>;
+}
+
+const EYEBROW = 'text-muted-foreground text-xs font-semibold tracking-wider uppercase';
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid gap-1 py-3 sm:grid-cols-[220px_1fr] sm:gap-4">
+      <dt className="text-muted-foreground text-sm font-medium">{label}</dt>
+      <dd className="text-sm font-medium">{value}</dd>
+    </div>
+  );
 }
 
 export function TransferConfirmationPage({
@@ -38,41 +54,62 @@ export function TransferConfirmationPage({
 
   if (loading) {
     return (
-      <section className="card">
-        <p className="eyebrow">Internal transfer</p>
-        <p>Loading your transfer confirmation…</p>
-      </section>
+      <Card>
+        <CardHeader>
+          <p className={EYEBROW}>Internal transfer</p>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3" aria-busy="true">
+          <p className="sr-only">Loading your transfer confirmation…</p>
+          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="h-24 w-full" />
+        </CardContent>
+      </Card>
     );
   }
 
   if (!confirmation) {
     return (
-      <section className="card">
-        <p className="eyebrow">Internal transfer</p>
-        <h1>Transfer confirmation</h1>
-        <p role="alert" className="result">{message}</p>
-      </section>
+      <Card>
+        <CardHeader>
+          <p className={EYEBROW}>Internal transfer</p>
+          <CardTitle>Transfer confirmation</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Alert variant="destructive">
+            <AlertDescription>{message}</AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <section className="card">
-      <p className="eyebrow">Internal transfer</p>
-      <h1>Transfer completed</h1>
-      <p className="result">
-        Your internal transfer <strong>{confirmation.requestId}</strong> has been completed.
-      </p>
+    <Card>
+      <CardHeader>
+        <p className={EYEBROW}>Internal transfer</p>
+        <CardTitle>Transfer completed</CardTitle>
+      </CardHeader>
 
-      <dl>
-        <dt>New department / business unit</dt>
-        <dd>{confirmation.transfer.department}</dd>
-        <dt>New location</dt>
-        <dd>{confirmation.transfer.location}</dd>
-        <dt>New role / job position</dt>
-        <dd>{confirmation.transfer.role}</dd>
-        <dt>Effective date</dt>
-        <dd>{confirmation.transfer.effectiveDate}</dd>
-      </dl>
-    </section>
+      <CardContent className="flex flex-col gap-5">
+        <Alert variant="success">
+          <PartyPopper />
+          <AlertTitle>
+            Your internal transfer {confirmation.requestId} has been completed.
+          </AlertTitle>
+          <AlertDescription>
+            Your organisational record now reflects the details below.
+          </AlertDescription>
+        </Alert>
+
+        <Separator />
+
+        <dl className="divide-y">
+          <DetailRow label="New department / business unit" value={confirmation.transfer.department} />
+          <DetailRow label="New location" value={confirmation.transfer.location} />
+          <DetailRow label="New role / job position" value={confirmation.transfer.role} />
+          <DetailRow label="Effective date" value={confirmation.transfer.effectiveDate} />
+        </dl>
+      </CardContent>
+    </Card>
   );
 }

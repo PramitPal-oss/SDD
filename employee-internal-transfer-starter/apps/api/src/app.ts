@@ -27,8 +27,10 @@ import { createTransferStatusRouter } from './features/transfer-status/transfer-
 import { PostgresCompletionRepository } from './features/transfer-completion/transfer-completion.repository.js';
 import { TransferCompletionService } from './features/transfer-completion/transfer-completion.service.js';
 import { createTransferCompletionRouter } from './features/transfer-completion/transfer-completion.routes.js';
+import { PostgresPortalSessionRepository } from './features/portal-session/portal-session.repository.js';
+import { PortalSessionService } from './features/portal-session/portal-session.service.js';
+import { mountPortalSessionAuth } from './features/portal-session/portal-session.mount.js';
 import {
-  createDevelopmentPortalIdentity,
   requireEmployeeImportPermission,
   requireOrchestrationPermission,
   requirePortalIdentity
@@ -45,11 +47,17 @@ app.use(
   })
 );
 app.use(express.json({ limit: '1mb' }));
-app.use(createDevelopmentPortalIdentity(
-  env.NODE_ENV === 'development' && env.DEV_AUTH_ENABLED,
-  env.DEV_AUTH_USER_ID,
-  env.DEV_AUTH_PERMISSIONS.split(',').map((permission) => permission.trim()).filter(Boolean)
-));
+
+// Identity comes either from the hosting portal's authentication adapter or, when the portal is
+// absent, from portal session authentication. Nothing below this line knows which (ADR-0001).
+mountPortalSessionAuth(app, {
+  enabled: env.PORTAL_SESSION_AUTH_ENABLED,
+  service: new PortalSessionService({
+    repository: new PostgresPortalSessionRepository(db),
+    sessionTtlHours: env.PORTAL_SESSION_TTL_HOURS
+  }),
+  secureCookie: env.PORTAL_SESSION_COOKIE_SECURE
+});
 
 app.use('/api/health', healthRouter);
 

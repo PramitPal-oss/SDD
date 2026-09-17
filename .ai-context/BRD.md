@@ -50,6 +50,7 @@ The solution will allow an authenticated employee to initiate and track an Inter
 
 The journey will include:
 
+- portal sign-in as an existing employee or employee-data administrator;
 - selection of the proposed department or business unit;
 - selection of the proposed work location;
 - selection of the proposed role or job position;
@@ -63,9 +64,9 @@ The journey will include:
 - employee visibility of pending stakeholder actions;
 - final transfer completion confirmation.
 
-Employee, Manager, and HR users are assumed to already exist within the organisation and have access to the One-Point Employee Portal.
+Employee, Manager, HR, and Super Administrator users are assumed to already exist within the organisation and have access to the One-Point Employee Portal.
 
-Employee registration and enterprise account creation are not part of this journey.
+Employee registration and enterprise account creation are not part of this journey. Portal sign-in identifies which existing portal user is acting; it does not create, invite or provision accounts.
 
 ---
 
@@ -127,7 +128,18 @@ Responsible for adjusting the employee's system access according to the new depa
 
 Responsible for supporting location-related requirements where the employee's workplace changes.
 
-### 6.8 Portal Access Roles
+### 6.8 Employee Data Administration
+
+Responsible for:
+
+- loading the employee master data on which the Internal Transfer journey depends;
+- downloading the standard employee import template;
+- uploading the employee import workbook;
+- correcting rejected import data and uploading it again.
+
+This stakeholder does not participate in the Internal Transfer approval journey.
+
+### 6.9 Portal Access Roles
 
 Users participating in the Internal Transfer journey shall have access according to their organisational role.
 
@@ -160,6 +172,16 @@ HR can:
 - validate employee eligibility;
 - approve the Internal Transfer Request for downstream fulfilment.
 
+#### Super Administrator
+
+The Super Administrator can:
+
+- sign in to the portal as an employee-data administrator;
+- download the standard employee import template;
+- import employee master data into the portal.
+
+The Super Administrator does not initiate, confirm, validate or approve Internal Transfer Requests.
+
 A user shall only perform actions permitted by their assigned organisational role.
 
 ---
@@ -168,9 +190,15 @@ A user shall only perform actions permitted by their assigned organisational rol
 
 The proposed Internal Transfer journey will follow the sequence below.
 
+### Stage 0 — Portal Sign-In
+
+The user signs in to the One-Point Employee Portal and the portal establishes which existing portal user is acting and which organisational role that user holds.
+
+The portal presents only the functionality permitted by that role.
+
 ### Stage 1 — Employee Initiates Transfer
 
-The employee logs in to the One-Point Employee Portal and selects the option to initiate an Internal Transfer Request.
+The signed-in employee selects the option to initiate an Internal Transfer Request.
 
 ### Stage 2 — Employee Provides Transfer Details
 
@@ -417,6 +445,54 @@ An authorised employee-data administrator shall be able to download a standard E
 
 ---
 
+### BR-023 — Portal Sign-In
+
+A user shall be able to sign in to the One-Point Employee Portal before using any Internal Transfer functionality.
+
+Sign-in shall identify the user against existing portal users and shall establish the organisational role or roles that user holds.
+
+An unauthenticated user shall not be able to reach Internal Transfer or employee-administration functionality.
+
+---
+
+### BR-024 — Signed-In Session
+
+Once a user has signed in, the portal shall maintain that user's identity for the duration of the session so that the user is not asked to identify themselves for every action.
+
+The portal shall display who is currently signed in and the organisational role under which they are acting.
+
+---
+
+### BR-025 — Sign Out
+
+A signed-in user shall be able to sign out of the portal.
+
+After signing out, the session shall no longer grant access to Internal Transfer or employee-administration functionality.
+
+---
+
+### BR-026 — Role-Based Navigation
+
+The portal shall present each signed-in user only the Internal Transfer functionality permitted by their organisational role.
+
+Hiding functionality is a usability behaviour; permitted actions shall continue to be enforced independently of what the interface displays.
+
+---
+
+### BR-027 — Super Administrator Employee Data Access
+
+Employee data import shall be available only to a user holding the Super Administrator role.
+
+Employee, Manager and HR users shall not be able to import employee data.
+
+---
+
+### BR-028 — Consistent Portal Interface
+
+The Internal Transfer journey shall be presented through a single consistent, accessible interface across all screens, so that employees, managers, HR users and administrators encounter the same visual and interaction conventions throughout the journey.
+
+---
+
 ## 9. Business Status Model
 
 For the purpose of this assessment, the Internal Transfer Request will follow the positive lifecycle below.
@@ -553,6 +629,26 @@ A Manager shall only be able to action Internal Transfer Requests assigned to th
 
 HR users shall be able to action Internal Transfer Requests that have completed Manager Confirmation and are awaiting HR validation.
 
+### BUS-RULE-022
+
+A user must be signed in before performing any Internal Transfer or employee-administration action.
+
+### BUS-RULE-023
+
+Sign-in shall only succeed for a portal user that already exists in employee master data.
+
+### BUS-RULE-024
+
+A signed-in user acts under the organisational roles recorded against that user; a user shall not be able to choose or elevate their own role.
+
+### BUS-RULE-025
+
+Only a user holding the Super Administrator role may import employee master data.
+
+### BUS-RULE-026
+
+A session shall end when the user signs out or when the session expires, and an ended session shall grant no further access.
+
 ---
 
 ## 11. Data Requirements
@@ -572,6 +668,7 @@ The Internal Transfer journey depends on existing employee master information.
 | Current Manager                    | Yes      |
 | Employment Status                  | Yes      |
 | Organisational Access Role         | Yes      |
+| Portal User Identifier             | Yes      |
 
 ### 11.2 Internal Transfer Request Information
 
@@ -731,7 +828,17 @@ One employee may have only one active Internal Transfer Request at a time.
 
 ### AS-013
 
-Employee, Manager, and HR access roles are available to the portal and can be used to determine which Internal Transfer actions a user may perform.
+Employee, Manager, HR, and Super Administrator access roles are available to the portal and can be used to determine which Internal Transfer actions a user may perform.
+
+### AS-014
+
+For the purpose of this assessment, portal sign-in identifies an existing portal user from the employee master data already held by the portal.
+
+Credential verification against the organisation's enterprise identity provider is an existing platform responsibility and is represented, not reimplemented, by this journey.
+
+### AS-015
+
+At least one Super Administrator user exists before employee master data is imported, so that the first import can be performed.
 
 ---
 
@@ -742,7 +849,10 @@ The following are outside the scope of the current assessment unless added throu
 - employee self-registration;
 - portal account creation;
 - password registration and password-recovery journeys;
+- credential/password verification against the enterprise identity provider;
+- multi-factor authentication;
 - enterprise identity lifecycle management;
+- administration of role assignments through the portal;
 - external employee recruitment;
 - resignation;
 - employee onboarding;
@@ -773,17 +883,19 @@ These may be addressed as future enhancements or separate business requirements 
 
 The Employee Internal Transfer Digital Journey will be considered successful when:
 
-1. an authenticated employee can initiate an Internal Transfer Request from the One-Point Employee Portal;
-2. the employee's existing organisational information is available to the journey;
-3. the employee can enter all required proposed transfer details;
-4. the employee can submit the request successfully;
-5. the request is routed to the employee's current Manager;
-6. the Manager can confirm the request;
-7. HR can validate and approve the request;
-8. the necessary downstream organisational activities can be completed;
-9. the employee can view the current request status;
-10. the employee can view the stakeholder activity currently pending;
-11. users can perform actions according to their organisational roles;
-12. the employee receives confirmation once the Internal Transfer is completed.
+1. a user can sign in to the One-Point Employee Portal and is presented with the functionality permitted by their organisational role;
+2. an authenticated employee can initiate an Internal Transfer Request from the One-Point Employee Portal;
+3. the employee's existing organisational information is available to the journey;
+4. the employee can enter all required proposed transfer details;
+5. the employee can submit the request successfully;
+6. the request is routed to the employee's current Manager;
+7. the Manager can confirm the request;
+8. HR can validate and approve the request;
+9. the necessary downstream organisational activities can be completed;
+10. the employee can view the current request status;
+11. the employee can view the stakeholder activity currently pending;
+12. users can perform actions according to their organisational roles;
+13. the employee receives confirmation once the Internal Transfer is completed;
+14. only a Super Administrator can import employee master data.
 
 ---
