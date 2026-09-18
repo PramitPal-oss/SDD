@@ -11,6 +11,9 @@ import { PostgresEmployeeImportRepository } from './features/employee-import/emp
 import { EmployeeImportService } from './features/employee-import/employee-import.service.js';
 import { employeeImportAudit } from './features/employee-import/employee-import.audit.js';
 import { createEmployeeImportRouter } from './features/employee-import/employee-import.routes.js';
+import { PostgresEmployeeDirectoryRepository } from './features/employee-directory/employee-directory.repository.js';
+import { EmployeeDirectoryService } from './features/employee-directory/employee-directory.service.js';
+import { createEmployeeDirectoryRouter } from './features/employee-directory/employee-directory.routes.js';
 import { PostgresTransferRequestRepository } from './features/transfer-request/transfer-request.repository.js';
 import { TransferRequestService } from './features/transfer-request/transfer-request.service.js';
 import { createTransferRequestRouter } from './features/transfer-request/transfer-request.routes.js';
@@ -70,6 +73,13 @@ app.use('/api/v1/admin/employees', createEmployeeImportRouter(
   employeeImportService,
   [requirePortalIdentity, requireEmployeeImportPermission],
   env.EMPLOYEE_IMPORT_MAX_FILE_BYTES
+));
+
+// Employee organisational mapping. Authorisation is relationship-based and lives in the service, so
+// the route needs an identity and nothing more: holding a portal account grants no employee data.
+app.use('/api/v1/employees', createEmployeeDirectoryRouter(
+  new EmployeeDirectoryService(new PostgresEmployeeDirectoryRepository(db)),
+  [requirePortalIdentity]
 ));
 
 const completionService = new TransferCompletionService(new PostgresCompletionRepository(db));

@@ -6,7 +6,24 @@
 
 ## Status
 
-Approved v1.1 — Gate 1 decisions resolved 2026-09-16
+Approved v1.2 — stakeholder access and route-aware stages added 2026-09-18
+(v1.1: Gate 1 decisions resolved 2026-09-16)
+
+### v1.2 revision summary
+
+Two changes, both driven by BRD R2:
+
+1. **Who may read a journey.** v1.1 protected the journey by ownership alone: the employee, and
+   nobody else. BR-034 and BUS-RULE-030 require that employee's Reporting Manager, Assigned HR,
+   department HR Vice President and an organisation-level authority to reach it as well, and require
+   every other user to be refused. AC11 is restated and AC13 is added. BUS-RULE-019 is unchanged and
+   still constrains employees (BRD §17.2 CR-008).
+2. **Route-aware stages.** BR-033 gives a request one of three approval routes. The journey view
+   therefore shows an Organisation-Level Approval stage, and reports a stage that the request's route
+   does not use as **not required** rather than omitting it. AC14 is added.
+
+Everything else — the read-only guarantee, the business-function rather than named-approver
+presentation, the data-minimisation rules, the downstream stage representation — is unchanged.
 
 ## Linked BRD
 
@@ -76,8 +93,9 @@ For this assessment, the following logical statuses are recognised:
 |---|---|
 | `SUBMITTED` | Transfer request has been successfully submitted |
 | `PENDING_MANAGER_APPROVAL` | Manager action is required |
-| `PENDING_HR_APPROVAL` | Manager approval is complete and HR action is required |
-| `APPROVED` | Required business approvals are complete |
+| `PENDING_HR_APPROVAL` | HR action is required |
+| `PENDING_CRO_APPROVAL` — v1.2 | Organisation-level approval is required. Occurs only on the Manager and HR transfer routes |
+| `APPROVED` | Every approval stage of the request's route is complete |
 | `IN_PROGRESS` | Required downstream transfer activities are being processed |
 | `COMPLETED` | Required transfer activities have completed |
 | `REJECTED` | Transfer request has been rejected |
@@ -118,6 +136,8 @@ Returns the current status and progress of an Internal Transfer Request.
 {
   "requestId": "string",
   "overallStatus": "PENDING_HR_APPROVAL",
+  "approvalRoute": "STANDARD",
+  "accessBasis": "SELF",
   "pendingActions": [
     {
       "stakeholder": "HR",
@@ -139,6 +159,10 @@ Returns the current status and progress of an Internal Transfer Request.
       "status": "PENDING"
     },
     {
+      "stage": "ORG_AUTHORITY_REVIEW",
+      "status": "NOT_REQUIRED"
+    },
+    {
       "stage": "ORGANISATIONAL_UPDATE",
       "status": "NOT_STARTED"
     }
@@ -146,13 +170,27 @@ Returns the current status and progress of an Internal Transfer Request.
 }
 ```
 
+Added in v1.2:
+
+- `approvalRoute` — `STANDARD`, `MANAGER_TRANSFER` or `HR_TRANSFER`, so the employee can see which
+  approval chain their request follows;
+- `accessBasis` — the relationship that permitted this read: `SELF`, `MANAGER`, `HR`, `HRVP` or
+  `CRO` (`employee-data-access-control` FR8);
+- the `ORG_AUTHORITY_REVIEW` stage, reported as `NOT_REQUIRED` on the standard employee route.
+
+The view continues to name **business functions** rather than individual approvers, and continues to
+expose no error codes, retry counts or internal identifiers.
+
 ### Exceptions
 
 | Code | Condition | Response Body |
 |---|---|---|
 | `401` | User is not authenticated | `{ "message": "Authentication required" }` |
-| `403` | User is not authorised to view the request | `{ "message": "You are not authorised to view this transfer request" }` |
+| `403` | User has no organisational relationship with the employee the request belongs to | `{ "message": "You are not authorised to view this transfer request" }` |
 | `404` | Transfer request does not exist | `{ "message": "Transfer request not found" }` |
+
+The `403` body contains no part of the journey — no stages, no status, no organisational values
+(`employee-data-access-control` FR6).
 
 ---
 
@@ -285,12 +323,60 @@ Returns Internal Transfer Requests available to the authenticated employee so th
 
 ---
 
-## transfer-status-tracking.AC11 — Employee cannot view another employee's transfer
+## transfer-status-tracking.AC11 — An unrelated user cannot view a transfer journey
 
-**Given** an authenticated employee attempts to access a transfer request they are not authorised to view,  
-**When** the status request is processed,  
-**Then** the system shall deny access  
-**And** shall not expose the other employee's transfer information or journey progress.
+**Given** an authenticated user with no organisational relationship to the employee a transfer
+request belongs to,
+**When** the status request is processed,
+**Then** the system shall deny access
+**And** shall not expose that employee's transfer information or journey progress.
+
+Restated in v1.2. v1.1 stated this as "an employee cannot view another employee's transfer". The
+rule is the same and is now expressed in terms of the relationship rather than of ownership, because
+some other users — those in AC13 — legitimately can view it. BUS-RULE-019 continues to constrain
+employees, and no employee gains access to another employee's request (BRD §17.2 CR-008).
+
+---
+
+## transfer-status-tracking.AC13 — The employee's own stakeholders can view the journey — v1.2
+
+**Given** a transfer request belonging to an employee,
+**When** any of the following users requests its status
+- that employee,
+- that employee's Reporting Manager,
+- that employee's Assigned HR,
+- the HR Vice President of that employee's department,
+- an organisation-level authority,
+
+**Then** the system shall return the journey
+**And** shall state the relationship that permitted the read.
+
+**Given** the same request,
+**When** a Manager of another team, an HR user of another department, an unrelated employee, the
+employee-data administrator, or a portal identity that maps to no employee record requests it,
+**Then** the system shall deny access (AC11).
+
+The rule, and the full set of positive and negative cases, is specified in
+`employee-data-access-control.spec.md`. This acceptance criterion binds the transfer journey to it.
+
+---
+
+## transfer-status-tracking.AC14 — Journey stages follow the request's approval route — v1.2
+
+**Given** an Internal Transfer Request following one of the three approval routes,
+**When** the employee views journey progress,
+**Then** the approval stages shall reflect that route:
+
+| Route | Manager Review | HR Validation | Organisation-Level Approval |
+|---|---|---|---|
+| `STANDARD` | applicable | applicable | `NOT_REQUIRED` |
+| `MANAGER_TRANSFER` | `NOT_REQUIRED` | applicable | applicable |
+| `HR_TRANSFER` | applicable | `NOT_REQUIRED` | applicable |
+
+**And** a stage the route does not use shall be identified as `NOT_REQUIRED` rather than omitted, so
+the employee can see it was not skipped by accident
+**And** a `NOT_REQUIRED` stage shall never be presented as an outstanding action
+**And** a completed journey shall have no stage left in `PENDING`, `NOT_STARTED` or `FAILED`.
 
 ---
 
@@ -321,6 +407,12 @@ Returns Internal Transfer Requests available to the authenticated employee so th
 | `transfer-status-tracking.UT13` | AC12 | Employee attempts status modification | Status cannot be modified through tracking functionality |
 | `transfer-status-tracking.UT14` | AC3 | Stage has not started | Stage is represented as `NOT_STARTED` |
 | `transfer-status-tracking.UT15` | AC7 | Applicable downstream stage fails | Stage is represented as failed without incorrectly marking the journey complete |
+| `transfer-status-tracking.UT16` | AC13 | Reporting Manager, Assigned HR, department HRVP and organisation-level authority each request the journey | `200` each, with the correct access basis |
+| `transfer-status-tracking.UT17` | AC11 | Manager of another team, HR user of another department, unrelated employee, employee-data administrator, or identity with no employee record | `403`; no journey content in the body |
+| `transfer-status-tracking.UT18` | AC14 | Manager transfer route viewed | Manager Review is `NOT_REQUIRED`; HR Validation pending |
+| `transfer-status-tracking.UT19` | AC14 | HR transfer route viewed | HR Validation is `NOT_REQUIRED`; Manager Review pending |
+| `transfer-status-tracking.UT20` | AC14 | Escalated stage pending | Organisation-Level Authority is the pending stakeholder |
+| `transfer-status-tracking.UT21` | AC14, AC9 | Escalated route approved and completed | Both applicable approval stages completed; nothing pending |
 
 ---
 
@@ -334,6 +426,10 @@ Returns Internal Transfer Requests available to the authenticated employee so th
 6. A completed request must have no outstanding required stakeholder actions.
 7. Activities that are not applicable to a transfer must not be represented as outstanding work.
 8. The employee's status view is informational and does not provide stakeholder approval capabilities.
+9. **v1.2** — A transfer journey is readable by the employee it belongs to and by that employee's own
+   organisational stakeholders, and by nobody else.
+10. **v1.2** — The journey presents the approval stages of the request's own route, and reports a
+    stage the route does not use as not required.
 
 ---
 

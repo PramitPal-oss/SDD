@@ -290,8 +290,10 @@ Conceptual roles include:
 
 ```text
 EMPLOYEE      raises and tracks their own transfer requests
-MANAGER       confirms requests assigned to them
-HR            validates and approves requests awaiting HR action
+MANAGER       confirms requests raised by their direct reports
+HR            validates and approves requests for the employees mapped to them
+HRVP          departmental HR escalation; fallback HR approver
+CRO           organisation-level authority; approves escalated transfers; organisation-wide read
 SUPER_ADMIN   administers employee master data
 SYSTEM        downstream/organisational fulfilment processing
 ```
@@ -301,19 +303,46 @@ from environment configuration:
 
 | Role | Permissions |
 |---|---|
-| `EMPLOYEE` | `transfer.request` |
-| `MANAGER` | `transfer.approve.manager` |
-| `HR` | `transfer.approve.hr` |
+| `EMPLOYEE` | `transfer.request`, `employee.read.self` |
+| `MANAGER` | `transfer.approve.manager`, `employee.read.reports` |
+| `HR` | `transfer.approve.hr`, `employee.read.assigned` |
+| `HRVP` | `transfer.approve.hr`, `employee.read.department` |
+| `CRO` | `transfer.approve.cro`, `employee.read.organisation` |
 | `SUPER_ADMIN` | `employee.import`, `transfer.orchestrate` |
 
 A user holding several roles receives the union of their permissions. A caller can never supply or
 influence the roles a session receives.
 
+`CRO` holds organisation-wide **read** and the escalated approval, and nothing else: it cannot
+change employee data, import employee master data, or start downstream orchestration.
+Organisation-wide visibility is not organisation-wide authority to change data (ADR-0003 PDD-008).
+
+### Permissions say what; relationships say to whom
+
+A permission answers "what kind of thing may this user do". It cannot answer "to which employee".
+That second question is decided by the employee's **own organisational relationships**:
+
+| Basis | The viewer is |
+|---|---|
+| `SELF` | the employee themselves |
+| `MANAGER` | the employee's direct reporting manager |
+| `HR` | the HR mapped to the employee's department **and** location |
+| `HRVP` | the HR Vice President of the employee's department |
+| `CRO` | an organisation-level authority — organisation-wide, read only |
+
+Anything else is a refusal. One pure function, `resolveAccessBasis`, is the authority, and the
+employee directory, transfer status tracking and completion confirmation all call it. Holding a role
+is never sufficient: a manager of another team, an HR user of another department and the
+employee-data administrator are all refused. See §29 and
+`specs/employee-data-access-control.spec.md`.
+
 Examples:
 
 - An employee may create and view their own transfer request.
 - A manager may perform the manager action only for an employee relationship they are authorised to manage.
-- HR may perform HR workflow actions.
+- HR may perform HR workflow actions for the employees mapped to them, not for every employee.
+- The organisation-level authority may approve an escalated transfer and read any employee, and may
+  change nothing.
 - Organisational administration/system processing may perform organisational fulfilment actions.
 
 Frontend role checks are for presentation only and are not security controls. Navigation is chosen
@@ -326,37 +355,56 @@ regardless of what the interface displayed.
 
 The transfer request is modelled as an explicit persisted workflow.
 
-High-level workflow:
+The approval chain depends on **what the transferring employee is**, because the standard chain asks
+the employee's own manager and HR to review them — which is meaningless when the employee being
+transferred *is* that manager or that HR user.
 
 ```text
-EMPLOYEE
-   │
-   │ Submit
-   ▼
-MANAGER CONFIRMATION
-   │
-   │ Confirm
-   ▼
-HR VALIDATION / APPROVAL
-   │
-   │ Approve
-   ▼
-ORGANISATIONAL UPDATE
-   │
-   ▼
-DOWNSTREAM FULFILMENT
-   │
-   ├── Payroll ────────┐
-   ├── IT ─────────────┤
-   └── Facilities ─────┤
-                       │
-                       ▼
-                    COMPLETE
+                          EMPLOYEE SUBMITS
+                                 │
+        ┌────────────────────────┼────────────────────────┐
+        │                        │                        │
+   a regular employee       a Manager                an HR user
+   STANDARD                 MANAGER_TRANSFER         HR_TRANSFER
+        │                        │                        │
+        ▼                        ▼                        ▼
+  MANAGER CONFIRMATION     HR VALIDATION          MANAGER CONFIRMATION
+        │                        │                        │
+        ▼                        ▼                        ▼
+   HR VALIDATION      ORGANISATION-LEVEL       ORGANISATION-LEVEL
+        │                  APPROVAL                 APPROVAL
+        └────────────────────────┼────────────────────────┘
+                                 ▼
+                             APPROVED
+                                 │
+                                 ▼
+                      ORGANISATIONAL UPDATE
+                                 │
+                                 ▼
+                       DOWNSTREAM FULFILMENT
+                                 │
+                 ├── Payroll ────┤
+                 ├── IT ─────────┤
+                 └── Facilities ─┤
+                                 ▼
+                             COMPLETE
 ```
 
-Not every downstream service is necessarily required for every transfer.
+Every route has exactly **two** approval stages: the escalation *replaces* a standard stage rather
+than adding one, so no route carries an extra approval level. The route shapes for Manager and HR
+transfers are proposed design decisions (ADR-0003 PDD-002, PDD-003), because the BRD does not name
+the organisation-level approver.
 
-The workflow layer determines the required activities from the approved transfer context.
+Two guards apply at every stage, on every route:
+
+- an employee never approves their own transfer, whatever roles they hold;
+- an approver who reports, directly or transitively, to the employee being transferred is refused,
+  so an approval is never a subordinate reviewing their own boss. For the HR stage the department's
+  HRVP remains eligible, so the request is not stalled.
+
+Downstream fulfilment is route-agnostic: it begins from `APPROVED` and does not care which chain
+produced it. Not every downstream service is necessarily required for every transfer; the workflow
+layer determines the required activities from the approved transfer context.
 
 ---
 
@@ -364,21 +412,27 @@ The workflow layer determines the required activities from the approved transfer
 
 Workflow states must be explicit rather than inferred from UI state or action history.
 
-The initial state model is conceptually:
+The state model is:
 
 ```text
-DRAFT
+SUBMITTED
+  ↓  routed by the system into the first stage of the request's route
+PENDING_MANAGER_APPROVAL   ─┐
+PENDING_HR_APPROVAL         ├── two of these three, decided by approval_route
+PENDING_CRO_APPROVAL       ─┘
   ↓
-PENDING_MANAGER_CONFIRMATION
+APPROVED
   ↓
-PENDING_HR_APPROVAL
-  ↓
-PENDING_ORG_UPDATE
-  ↓
-DOWNSTREAM_IN_PROGRESS
+IN_PROGRESS
   ↓
 COMPLETED
+
+any pending stage ──► REJECTED     (terminal)
 ```
+
+Allowed transitions are derived from one route table rather than a single flat map, so a transition
+that is valid on a *different* route is refused. Adding a route is a data change to that table, not
+new branching through the service.
 
 Exact workflow states and allowed transitions for a feature must be finalised in the relevant specification and technical plan.
 
@@ -398,6 +452,9 @@ PostgreSQL is the system of record.
 
 The architecture uses logical entities rather than prescribing the final physical schema before feature planning.
 
+> The physical schema, its constraints and every revision to it are described in
+> `.ai-context/data-model.md`. This section describes the logical entities only.
+
 ### Employee
 
 Represents employee information required by the transfer journey.
@@ -412,16 +469,44 @@ employee_code
 first_name
 last_name
 email
-current_department_id
-current_location_id
-current_role_id
-manager_id
+current_department_id        Employee -> Location
+current_location_id          Employee -> Department
+current_role_id              Employee -> Role / Designation
+manager_id                   Employee -> Reporting Manager  (null only at the top)
 status
 ```
+
+The **Assigned HR / HRVP is deliberately absent from this entity.** It is not a property of the
+employee; it is a property of the department and location the employee occupies, shared by everyone
+in that scope. It is therefore held by `DepartmentHrAssignment` and resolved on read (ADR-0003 D1).
 
 For the assessment, employee/master data may be populated through controlled seed/import data.
 
 The transfer module is not intended to become the organisation's authoritative employee-master system.
+
+---
+
+### DepartmentHrAssignment
+
+Maps a department — optionally narrowed to one location — to the HR user or HR Vice President
+responsible for it.
+
+```text
+DepartmentHrAssignment
+----------------------
+id
+department_id
+location_id        null = the whole department
+assignment_type    HR | HRVP
+hr_employee_id
+```
+
+At most one HR and one HRVP per scope, so "who is this employee's HR?" has exactly one answer. A
+location-specific mapping takes precedence over a department-wide one, which lets a large department
+name a different HR per location while a small one is covered by a single HR.
+
+This is what makes `Employee -> HR/HRVP`, `Department -> HR`, and location-aware HR mapping
+relational rather than duplicated.
 
 ---
 
@@ -440,6 +525,9 @@ employee_id
 current_department_id
 current_location_id
 current_role_id
+current_manager_id           snapshot: the manager-stage approver
+current_hr_id                snapshot: the HR-stage approver
+current_hrvp_id              snapshot: the fallback HR-stage approver
 
 proposed_department_id
 proposed_location_id
@@ -449,6 +537,7 @@ effective_date
 reason
 
 status
+approval_route               STANDARD | MANAGER_TRANSFER | HR_TRANSFER
 pending_with
 
 created_at
@@ -456,6 +545,17 @@ updated_at
 ```
 
 The current organisational values should be retained with the transfer context where required for historical/audit purposes.
+
+The **approver snapshot** exists for the same reason. `DepartmentHrAssignment` is mutable by design,
+so without it, re-mapping a department's HR would silently move every in-flight request to a
+different approver and the approval history would no longer explain why a particular person was
+asked.
+
+`approval_route` is decided from the transferring employee's own roles when the request is created,
+and never re-derived.
+
+A transfer must change at least one of location, department or role: a database constraint refuses a
+request whose proposed assignment equals its current one.
 
 ---
 
@@ -560,7 +660,7 @@ Conceptual API areas include:
 
 These paths are architectural examples only.
 
-The authoritative request payloads, response payloads, status codes, validation rules, and exception contracts belong in the relevant `.spec.md`.
+The authoritative request payloads, response payloads, status codes, validation rules, and exception contracts belong in the relevant `.spec.md`. `.ai-context/api-contracts.md` indexes every implemented endpoint against the specification that owns it.
 
 ---
 
@@ -871,9 +971,11 @@ The following decisions are currently in force:
 | Component layer         | shadcn/ui vendored into the repository, on Radix UI         |
 | Authentication          | Portal adapter, or portal session authentication (ADR-0001) |
 | Session storage         | PostgreSQL `portal_sessions`; hashed token in HttpOnly cookie |
-| Authorization           | Backend-enforced RBAC from persisted role permissions + ownership/stakeholder validation |
+| Authorization           | Backend-enforced RBAC from persisted role permissions + relationship-based employee access (ADR-0003) |
+| Employee → HR mapping   | Relational, location aware, via `department_hr_assignments` (ADR-0003) |
+| Organisation authority  | `CRO` role: organisation-wide read and escalated approval, no write (ADR-0003) |
 | Architecture            | Modular layered architecture                                |
-| Workflow                | Explicit persisted state transitions                        |
+| Workflow                | Explicit persisted state transitions, route-aware (ADR-0003) |
 | External systems        | Isolated through integration adapters                       |
 | Reliability             | Explicit partial-failure handling + idempotent retry design |
 | Testing                 | Test-first RED → GREEN                                      |
@@ -1065,3 +1167,231 @@ dark variant, so the palette changes in one place. Per-screen CSS rules no longe
 Radix primitives are not native form controls, so tests drive them by role and accessible name and
 the Vitest setup file provides the pointer and layout shims jsdom lacks. What the tests assert —
 user-observable behaviour — is unchanged.
+
+---
+
+## 28. Employee Organisational Mapping — Implemented Design
+
+Established by `adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`. Implemented inside
+the existing API and web applications; PostgreSQL remains the system of record and no new service,
+datastore or broker was introduced.
+
+### 28.1 The mapping
+
+An employee's Location, Department, Role and Reporting Manager are columns on `employees`: they
+are properties of the employee. The Assigned HR is not — it belongs to the department and location
+the employee occupies, and is shared by everyone in that scope.
+
+```text
+departments ──┐                            locations ──┐
+              ├── department_hr_assignments ────────────┘
+              │     (department_id, location_id?, assignment_type, hr_employee_id)
+              ▼
+          employees ◄──── manager_employee_id (self reference)
+              │
+              ▼
+   employee_org_assignments        one view, read by every feature
+     = employee + reference names + manager
+     + resolve_org_hr(department, location, 'HR')     → assigned HR
+     + resolve_org_hr(department, NULL,     'HRVP')   → assigned HRVP
+```
+
+Two partial unique indexes make the mapping unambiguous: at most one HR and one HRVP per
+`(department, location)`, and at most one department-wide HR and HRVP per department. Resolution
+prefers the location-specific row and falls back to the department-wide one, so a large department
+can name an HR per location while a small one is covered by a single HR.
+
+`employees` gained no column. That is the decision, not an omission: duplicating the HR onto every
+employee row would make one organisational change many writes, and would let two rows of the same
+scope disagree about who an employee's HR is.
+
+### 28.2 HR users are themselves mapped
+
+Department and Location are already `NOT NULL`. The remaining rule — an HR or HRVP user has a
+Reporting Manager — spans `employees` and `employee_roles`, so it is a **deferred constraint
+trigger**, evaluated once at `COMMIT`. That lets the employee import insert employees, link
+managers and grant roles in any order inside one transaction while still refusing to commit an HR
+user with no reporting line.
+
+"Every department has at least one HR" spans the same two tables plus the mapping. It is guaranteed
+at the two points where employees enter the system — the import requires an Assigned HR on every row
+and refuses a workbook that describes the scope inconsistently, and the migrations seed a mapping
+for every department holding a demo employee. `data-model.md` §13 carries the standing verification
+query.
+
+### 28.3 Employee Details surface
+
+```text
+GET /api/v1/employees/me            the signed-in employee's own mapping
+GET /api/v1/employees               the employees this viewer is responsible for
+GET /api/v1/employees/:employeeCode one employee, refused unless a relationship exists
+```
+
+Addressed by `employee_code`; the internal UUID is never exposed, matching the existing convention
+for transfer requests. Every response carries the `accessBasis` that permitted it.
+
+### 28.4 Import extension
+
+The canonical column definition — shared by the parser, the validator and the downloadable template
+— gained `Assigned HR Employee ID`, `Assigned HRVP Employee ID` and `Portal Roles`. Validation
+now covers relationships as well as rows: a referenced HR must resolve and hold an HR role, an HR
+user must have a manager, employees of one department and location must name the same HR, a workbook
+must not contradict a stored mapping, and the reporting lines must contain no cycle.
+
+The Assigned HR column describes a **scope**, so it is persisted once per distinct
+`(department, location)` into `department_hr_assignments` and never onto an employee row. All of
+it happens in the import's existing single transaction.
+
+`SUPER_ADMIN` is not importable: granting the role that performs employee import through the file
+it imports would let one upload widen who may upload.
+
+### 28.5 Sample dataset
+
+`npm run sample:employees -w apps/api` generates a 500-record workbook describing a complete
+organisation — 2 organisation-level authorities, 2 HR Vice Presidents, 25 HR business partners, 12
+department heads, 25 location managers and 434 individual contributors across 12 departments, 9
+locations and 18 job positions. HR users report to an HR Vice President rather than into the
+department's management line, so an HR approval is never a subordinate reviewing their own boss.
+
+The generator reads its own output back with the **production** parser and runs the **production**
+validator over it, failing on a single error, and a test re-checks the committed artefact. A sample
+file the import would reject therefore cannot be published.
+
+---
+
+## 29. Employee Data Access Control — Implemented Design
+
+Established by ADR-0003 D4. Constitution §5 requires every API to perform server-side authorization
+and forbids relying on hidden UI controls; §6 forbids exposing another employee's transfer details.
+This is how both are satisfied for employee data.
+
+### 29.1 One decision, one implementation
+
+```text
+request → authentication → load subject + its relation facts   (one query)
+                         → load viewer's employeeId + roles     (one query)
+                         → resolveAccessBasis(viewer, facts)
+                              ├── a basis → respond, with the basis on the response
+                              └── null    → refuse; nothing from the record is returned
+```
+
+`resolveAccessBasis` is a pure function over two plain objects. It is called by the employee
+directory, by transfer status tracking and by completion confirmation, so one rule serves every
+surface and every branch of it can be tested exhaustively without a database.
+
+The decision has five outcomes plus a refusal, and the basis is part of the response contract, which
+is why it is a function rather than a boolean SQL predicate. Where a list must be scoped the
+predicate still exists — inlined in the list query, so an unauthorised row is never materialised —
+and each returned row's basis is then **derived** by the same function rather than restated.
+
+### 29.2 Deny by default
+
+Every branch requires a positive relationship match, and every branch guards on the viewer having an
+employee identifier before comparing. That guard is what prevents two absent identifiers matching
+each other: a subject with no manager must never be readable by a viewer with no employee record.
+
+`SUPER_ADMIN` has no branch at all. The employee-data administrator takes no part in the transfer
+journey (BRD §6.8), so it holds no employee-data read basis — it can create employees through the
+import and cannot read their protected records.
+
+### 29.3 Refusal shape
+
+An employee endpoint answers 404 for both "no relationship" and "does not exist", with an
+identical body, because an employee code is guessable and any difference would turn the endpoint
+into an enumeration oracle. A transfer endpoint answers 403, because a transfer reference is not
+enumerable in the same way and a legitimate stakeholder benefits from knowing they were refused.
+
+On the completion confirmation the authorisation decision is taken **before** the completion state
+is evaluated, so an unauthorised caller receives 403 and cannot infer from a 409 whether the
+transfer completed.
+
+### 29.4 Read is not write
+
+The organisation-level authority holds `employee.read.organisation` and `transfer.approve.cro`
+and nothing else. It is refused by the employee-import guard and by the orchestration guard, and
+holds no `transfer.request` permission. Organisation-wide visibility exists so the authority can
+act on escalated approvals; it confers no ability to change anything.
+
+### 29.5 What changed from ownership
+
+Transfer status tracking previously enforced ownership inside its SQL predicate, so another
+employee's request simply did not match. That is the right shape for a two-outcome rule and the
+wrong shape for a five-outcome one. The request and the subject's relation facts are now loaded
+together and the decision is taken in the service, before the journey is composed — so nothing is
+disclosed that was not disclosed before, and the decision can now name which relationship allowed
+it. BRD §17.2 CR-008 records the reconciliation with BUS-RULE-019, which is unchanged and still
+constrains employees.
+
+### 29.6 Module layout
+
+```text
+apps/api/src/features/employee-directory/
+├── employee-directory.access.ts       resolveAccessBasis — the authority
+├── employee-directory.routes.ts       API01-API03
+├── employee-directory.service.ts      decide, then shape
+├── employee-directory.repository.ts   the view, and the scoped list predicate
+├── employee-directory.errors.ts
+└── employee-directory.types.ts        AccessBasis, EmployeeRelationFacts, ViewerContext
+```
+
+Transfer status tracking and completion confirmation import `resolveAccessBasis` from here rather
+than reimplementing it.
+
+---
+
+## 30. Escalated Approval Routes — Implemented Design
+
+Established by ADR-0003 D3. See `specs/transfer-approval-workflow.spec.md` v1.2.
+
+### 30.1 Routes as data
+
+```text
+ROUTE_SEQUENCE
+  STANDARD          [ PENDING_MANAGER_APPROVAL, PENDING_HR_APPROVAL  ]
+  MANAGER_TRANSFER  [ PENDING_HR_APPROVAL,      PENDING_CRO_APPROVAL ]
+  HR_TRANSFER       [ PENDING_MANAGER_APPROVAL, PENDING_CRO_APPROVAL ]
+```
+
+Transitions are derived from that table: the next status in the sequence, or `APPROVED` at the end,
+plus `REJECTED` from any pending stage. A transition valid on another route is refused, so a
+manager transfer cannot enter a manager-confirmation stage it does not have.
+
+The route is classified from the **subject employee's** roles at submission — HR or HRVP before
+MANAGER — and never re-derived, so a role granted later cannot re-route an in-flight request.
+
+### 30.2 Approver resolution
+
+Approvers come from the snapshot on the request, never from a live lookup:
+
+| Stage | Who may act |
+|---|---|
+| Manager | the request's `current_manager_employee_id` |
+| HR | the request's `current_hr_employee_id`, or its `current_hrvp_employee_id` |
+| Organisation-level | any holder of `CRO` |
+
+Holding the `HR` role is not sufficient — an HR user from another department is refused. That
+narrows the earlier "any HR user may validate" decision, and is recorded as BRD §17.2 CR-002.
+
+### 30.3 Self-approval and circular approval
+
+The subject is refused at every stage. An approver who reports to the subject, directly or
+transitively, is also refused — found by a depth-bounded recursive walk up the approver's reporting
+line. Depth-bounded because the schema forbids an employee managing themself but not a longer cycle
+introduced by bad master data, and a recursive query must terminate regardless of the data.
+
+For the HR stage the department's HRVP remains eligible, which is the job the HRVP role exists to
+do: a safety rule that left no eligible approver would be a deadlock rather than a control.
+
+### 30.4 Pending queues
+
+An approver's queue holds only the requests they are the named approver of the current stage for,
+and never their own request. The HR clause is scoped to the snapshotted HR and HRVP, supported by
+`transfer_requests_hr_idx` and `(approval_route, status)`.
+
+### 30.5 Journey presentation
+
+The employee-facing journey reports the stages of the request's own route and marks a stage the route
+does not use as `NOT_REQUIRED` rather than omitting it, reusing the representation already used for
+non-applicable downstream activities. The stage order is fixed across routes, so the journey keeps
+one shape whoever is looking at it. `stagesForRoute` is imported from the approval feature, so the
+journey cannot describe a route the workflow does not implement.

@@ -18,15 +18,32 @@ const completed: CompletionTransfer = {
   outstandingRequiredActivities: 0
 };
 
+/** The subject employee's organisational relationships, as the access rule reads them. */
+const relations = {
+  employeeId: 'emp-1',
+  portalUserId: 'portal-employee',
+  managerEmployeeId: 'mgr-1',
+  hrEmployeeId: 'hr-1',
+  hrvpEmployeeId: 'vp-1'
+};
+
 function buildRepository(overrides: Partial<CompletionRepository> = {}): CompletionRepository {
   return {
-    findOwnedByRequestId: jest.fn<CompletionRepository['findOwnedByRequestId']>().mockResolvedValue(completed),
+    findByRequestIdWithRelations: jest.fn<CompletionRepository['findByRequestIdWithRelations']>()
+      .mockResolvedValue({ transfer: completed, relations }),
+    findViewerByPortalUserId: jest.fn<CompletionRepository['findViewerByPortalUserId']>()
+      .mockResolvedValue({ employeeId: 'emp-1', roles: ['EMPLOYEE'] }),
     findByRequestId: jest.fn<CompletionRepository['findByRequestId']>().mockResolvedValue(completed),
-    requestExists: jest.fn<CompletionRepository['requestExists']>().mockResolvedValue(true),
     recordCompletionNotification: jest.fn<CompletionRepository['recordCompletionNotification']>().mockResolvedValue('PENDING'),
     ...overrides
   } as CompletionRepository;
 }
+
+const withTransfer = (transfer: CompletionTransfer) =>
+  jest.fn<CompletionRepository['findByRequestIdWithRelations']>().mockResolvedValue({ transfer, relations });
+
+const viewer = (employeeId: string | null, roles: string[]) =>
+  jest.fn<CompletionRepository['findViewerByPortalUserId']>().mockResolvedValue({ employeeId, roles });
 
 describe('transfer-completion-notification.T07 confirmation retrieval', () => {
   it('UT05/UT06 — returns the approved outcome for the owning employee', async () => {
@@ -36,33 +53,45 @@ describe('transfer-completion-notification.T07 confirmation retrieval', () => {
       requestId: 'TRF-000001',
       status: 'COMPLETED',
       transfer: { department: 'Finance', location: 'Bengaluru', role: 'Analyst', effectiveDate: '2999-10-01' },
-      completedAt: '2026-09-16T12:00:00.000Z'
+      completedAt: '2026-09-16T12:00:00.000Z',
+      accessBasis: 'SELF'
     });
   });
 
-  it('UT10 — denies another employee’s confirmation without exposing it', async () => {
-    const repository = buildRepository({
-      findOwnedByRequestId: jest.fn<CompletionRepository['findOwnedByRequestId']>().mockResolvedValue(null),
-      requestExists: jest.fn<CompletionRepository['requestExists']>().mockResolvedValue(true)
-    });
-    await expect(new TransferCompletionService(repository).getConfirmation('TRF-000001', 'portal-intruder'))
+  it('UT10 — denies an unrelated employee’s confirmation without exposing it', async () => {
+    const repository = buildRepository({ findViewerByPortalUserId: viewer('stranger-1', ['EMPLOYEE']) });
+    const service = new TransferCompletionService(repository);
+    await expect(service.getConfirmation('TRF-000001', 'portal-intruder'))
       .rejects.toMatchObject({ status: 403 });
+  });
+
+  // employee-data-access-control — the employee's own stakeholders may read the confirmation.
+  it.each([
+    ['the reporting manager', 'mgr-1', ['EMPLOYEE', 'MANAGER'], 'MANAGER'],
+    ['the assigned HR', 'hr-1', ['EMPLOYEE', 'HR'], 'HR'],
+    ['the organisation-level authority', 'cro-1', ['CRO'], 'CRO']
+  ])('allows %s', async (_who, employeeId, roles, basis) => {
+    const repository = buildRepository({ findViewerByPortalUserId: viewer(employeeId, roles as string[]) });
+    const confirmation = await new TransferCompletionService(repository)
+      .getConfirmation('TRF-000001', 'portal-stakeholder');
+    expect(confirmation.accessBasis).toBe(basis);
   });
 
   it('returns 404 when the request does not exist', async () => {
     const repository = buildRepository({
-      findOwnedByRequestId: jest.fn<CompletionRepository['findOwnedByRequestId']>().mockResolvedValue(null),
-      requestExists: jest.fn<CompletionRepository['requestExists']>().mockResolvedValue(false)
+      findByRequestIdWithRelations: jest.fn<CompletionRepository['findByRequestIdWithRelations']>()
+        .mockResolvedValue(null)
     });
     await expect(new TransferCompletionService(repository).getConfirmation('TRF-999999', 'portal-employee'))
       .rejects.toMatchObject({ status: 404 });
   });
 
   it('UT02/UT03/UT13 — refuses confirmation while the transfer is not complete', async () => {
-    for (const status of ['IN_PROGRESS', 'APPROVED', 'PENDING_HR_APPROVAL'] as const) {
+    for (const status of ['IN_PROGRESS', 'APPROVED', 'PENDING_HR_APPROVAL', 'PENDING_CRO_APPROVAL'] as const) {
       const repository = buildRepository({
-        findOwnedByRequestId: jest.fn<CompletionRepository['findOwnedByRequestId']>()
-          .mockResolvedValue({ ...completed, status, completedAt: null, outstandingRequiredActivities: 1 })
+        findByRequestIdWithRelations: withTransfer({
+          ...completed, status, completedAt: null, outstandingRequiredActivities: 1
+        })
       });
       await expect(new TransferCompletionService(repository).getConfirmation('TRF-000001', 'portal-employee'))
         .rejects.toMatchObject({ status: 409 });
@@ -71,11 +100,19 @@ describe('transfer-completion-notification.T07 confirmation retrieval', () => {
 
   it('UT07 — a rejected transfer never produces a confirmation', async () => {
     const repository = buildRepository({
-      findOwnedByRequestId: jest.fn<CompletionRepository['findOwnedByRequestId']>()
-        .mockResolvedValue({ ...completed, status: 'REJECTED', completedAt: null })
+      findByRequestIdWithRelations: withTransfer({ ...completed, status: 'REJECTED', completedAt: null })
     });
     await expect(new TransferCompletionService(repository).getConfirmation('TRF-000001', 'portal-employee'))
       .rejects.toMatchObject({ status: 409 });
+  });
+
+  it('refuses before disclosing completion state to an unauthorised viewer', async () => {
+    const repository = buildRepository({
+      findByRequestIdWithRelations: withTransfer({ ...completed, status: 'REJECTED', completedAt: null }),
+      findViewerByPortalUserId: viewer('stranger-1', ['EMPLOYEE'])
+    });
+    await expect(new TransferCompletionService(repository).getConfirmation('TRF-000001', 'portal-intruder'))
+      .rejects.toMatchObject({ status: 403 });
   });
 });
 

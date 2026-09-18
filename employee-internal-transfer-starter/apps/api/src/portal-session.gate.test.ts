@@ -16,7 +16,7 @@ const SIGN_IN_ROUTES: Array<[string, string]> = [
 
 function createService() {
   return {
-    listAccounts: jest.fn(async () => []),
+    searchAccounts: jest.fn(async () => ({ accounts: [], total: 0, truncated: false })),
     signIn: jest.fn(),
     resolve: jest.fn(async () => null),
     signOut: jest.fn(async () => undefined)

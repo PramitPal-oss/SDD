@@ -6,6 +6,7 @@ import type {
   EmployeeImportDependencies,
   EmployeeImportRepository,
   ParsedEmployeeRow,
+  ResolvedReferences,
 } from "./features/employee-import/employee-import.types.js";
 
 const row: ParsedEmployeeRow = {
@@ -19,6 +20,25 @@ const row: ParsedEmployeeRow = {
   locationCode: "BLR",
   jobPositionCode: "ENGINEER",
   employmentStatus: "ACTIVE",
+  assignedHrEmployeeCode: "HR001",
+  assignedHrvpEmployeeCode: null,
+  portalRoles: "",
+  portalUserId: "",
+};
+
+const resolved: ResolvedReferences = {
+  departments: new Map([["ENG", "d1"]]),
+  locations: new Map([["BLR", "l1"]]),
+  jobPositions: new Map([["ENGINEER", "j1"]]),
+  existingEmployees: new Map([
+    ["HR001", { id: "hr-1", employeeCode: "HR001", roles: ["HR"] }],
+    ["MGR001", { id: "mgr-1", employeeCode: "MGR001", roles: ["MANAGER"] }],
+  ]),
+  existingEmployeeCodes: new Set(),
+  existingEmails: new Set(),
+  existingPortalUserIds: new Set(),
+  existingHrAssignments: [],
+  roleIds: new Map([["EMPLOYEE", "r1"], ["MANAGER", "r2"], ["HR", "r3"], ["HRVP", "r4"], ["CRO", "r5"]]),
 };
 
 function dependencies(
@@ -31,15 +51,7 @@ function dependencies(
     repository: {
       resolveReferences: jest
         .fn<EmployeeImportRepository["resolveReferences"]>()
-        .mockResolvedValue({
-          departments: new Map([["ENG", "d1"]]),
-          locations: new Map([["BLR", "l1"]]),
-          jobPositions: new Map([["ENGINEER", "j1"]]),
-          existingManagers: new Map(),
-          existingEmployeeCodes: new Set(),
-          existingEmails: new Set(),
-          employeeRoleId: "r1",
-        }),
+        .mockResolvedValue(resolved),
       persistImport: jest
         .fn<EmployeeImportRepository["persistImport"]>()
         .mockResolvedValue(1),
@@ -67,13 +79,10 @@ describe("employee-data-import.T04-T08 service", () => {
         EmployeeImportRepository["resolveReferences"]
       >
     ).mockResolvedValue({
+      ...resolved,
       departments: new Map(),
       locations: new Map(),
       jobPositions: new Map(),
-      existingManagers: new Map(),
-      existingEmployeeCodes: new Set(),
-      existingEmails: new Set(),
-      employeeRoleId: "r1",
     });
     await expect(
       new EmployeeImportService(deps).import(Buffer.from("xlsx"), "admin-1"),
@@ -87,6 +96,23 @@ describe("employee-data-import.T04-T08 service", () => {
     expect(deps.audit.record).toHaveBeenLastCalledWith(
       expect.objectContaining({ totalRows: 1, failedRows: 1 }),
     );
+  });
+
+  // employee-organisation-mapping.UT09 — an unresolvable HR reference stops the whole upload.
+  it("rejects an unresolvable Assigned HR without persistence", async () => {
+    const deps = dependencies();
+    (
+      deps.repository.resolveReferences as jest.MockedFunction<
+        EmployeeImportRepository["resolveReferences"]
+      >
+    ).mockResolvedValue({ ...resolved, existingEmployees: new Map() });
+    await expect(
+      new EmployeeImportService(deps).import(Buffer.from("xlsx"), "admin-1"),
+    ).rejects.toMatchObject({
+      status: 422,
+      errors: expect.arrayContaining([expect.objectContaining({ code: "UNKNOWN_HR" })]),
+    });
+    expect(deps.repository.persistImport).not.toHaveBeenCalled();
   });
 
   it("resolves a manager from the same workbook regardless of row order", async () => {

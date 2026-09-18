@@ -145,17 +145,40 @@ All endpoints in this contract are served only when `PORTAL_SESSION_AUTH_ENABLED
 
 ## portal-authentication.API01 — `GET /api/v1/auth/accounts`
 
-Lists the portal users available for selection on the sign-in screen.
+Searches the portal users available for selection on the sign-in screen.
 
 ### Request
 
 No request body. No authentication required — this endpoint is reachable before sign-in.
+
+| Query parameter | Type | Default | Description |
+|---|---|---|---|
+| `q` | string, at most 150 characters | `""` (all) | Filters by display name or portal user identifier |
+| `limit` | integer, 1 to 50 | 20 | Maximum accounts returned in one page |
+
+Both are added in v1.2. **The filter and the bound are applied on the server.**
+
+An organisation whose employee master data arrived through an import holds hundreds of sign-in
+accounts, so returning all of them would make this screen slower the more employees the portal
+holds — and, because the endpoint is reachable before sign-in, would hand an unauthenticated caller
+a complete portal-user directory in one response.
+
+The search matches only the two values this endpoint already returns: the display name and the
+portal user identifier. It deliberately does **not** match the employee code, the corporate email or
+any other employee master data. Searching by a value the endpoint never discloses would let an
+unauthenticated caller confirm that value exists without ever seeing it returned, which is the same
+data-minimisation concern as AC2 (constitution §6).
+
+`limit` above the maximum is rejected with `400` rather than silently clamped, so a caller is never
+misled about how much they received.
 
 ### Success Response — `200 OK`
 
 ```json
 {
   "success": true,
+  "total": 501,
+  "truncated": true,
   "accounts": [
     {
       "portalUserId": "local-employee",
@@ -543,3 +566,60 @@ Approved 2026-09-17:
 | Super Administrator data access | BR-027 | AC11, AC12 |
 | Server-side authorisation | BR-019 | AC7, AC12 |
 | Configuration gate | ADR-0001 | AC14 |
+
+---
+
+# Revision v1.2 — Server-Side Account Search (2026-09-18)
+
+## What changed
+
+API01 gained `q` and `limit`, and returns `total` and `truncated` alongside the page. The filter and
+the bound are applied in SQL.
+
+## Why
+
+Employee master data arrives through the employee import (BRD AS-002), and revision R2 gave imported
+employees a portal user identifier so they can sign in (`employee-data-import.AC17`). A portal
+holding a 500-record organisation therefore offers 500-plus sign-in accounts. Returning all of them:
+
+- got slower with every employee imported;
+- made the sign-in control unusable — a list of hundreds of names with no way to search;
+- handed a complete portal-user directory to an unauthenticated caller in one response.
+
+## What did not change
+
+- The endpoint remains reachable before sign-in, because the sign-in screen must render without a
+  session (AC1).
+- The projection is unchanged: name, portal user identifier and roles, and nothing else (AC2).
+- Only employees holding a portal user identifier **and** at least one organisational role are
+  offered (AC3).
+- The search matches only values the endpoint already returns, so it discloses nothing new.
+
+## Acceptance criteria
+
+### portal-authentication.AC16 — Account search is applied on the server — v1.2
+
+**Given** a portal holding more sign-in accounts than one page
+**When** the sign-in screen requests accounts, with or without a search term
+**Then** the system shall return at most the requested page size, capped at 50
+**And** shall report how many accounts match in total
+**And** the filter shall be applied by the database, not by the caller.
+
+### portal-authentication.AC17 — Account search discloses nothing new — v1.2
+
+**Given** a search term
+**When** accounts are searched
+**Then** the term shall be matched only against the display name and the portal user identifier
+**And** shall not be matched against the employee code, the corporate email or any other employee
+master data
+**And** the search term shall be bound as a query parameter, never concatenated into SQL.
+
+## Spec-derived unit test cases
+
+| Test ID | Maps to AC | Scenario | Expected |
+|---|---|---|---|
+| `portal-authentication.UT30` | AC16 | A padded search term is supplied | Trimmed, and the default bound applied |
+| `portal-authentication.UT31` | AC16 | `limit` of 10,000, or of 0 | Capped at 50; never below 1 |
+| `portal-authentication.UT32` | AC16 | More accounts match than the page holds | `total` reported and `truncated` is true |
+| `portal-authentication.UT33` | AC16, AC17 | The query is inspected | Filter and `LIMIT` in SQL; term passed as a parameter and absent from the statement; the count uses the same predicate |
+| `portal-authentication.UT34` | AC17 | The searched columns are inspected | Display name and portal user identifier only; no employee code, email or employment status |

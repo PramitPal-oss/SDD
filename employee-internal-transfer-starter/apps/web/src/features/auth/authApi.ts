@@ -14,9 +14,25 @@ export interface SignedInUser {
   permissions: string[];
 }
 
-export async function loadPortalAccounts(): Promise<PortalAccount[]> {
-  const { data } = await apiClient.get<{ accounts: PortalAccount[] }>('/v1/auth/accounts');
-  return data.accounts;
+export interface PortalAccountPage {
+  accounts: PortalAccount[];
+  /** How many accounts match in total, so the screen can say the list is truncated. */
+  total: number;
+  truncated: boolean;
+}
+
+/**
+ * Searches the portal users offered on the sign-in screen.
+ *
+ * The filter runs on the server. After an employee import the portal holds hundreds of sign-in
+ * accounts, so the screen asks for a page that matches what was typed rather than downloading the
+ * whole directory and filtering in the browser.
+ */
+export async function searchPortalAccounts(search = '', limit = 20): Promise<PortalAccountPage> {
+  const { data } = await apiClient.get<PortalAccountPage>('/v1/auth/accounts', {
+    params: { q: search, limit }
+  });
+  return { accounts: data.accounts, total: data.total, truncated: data.truncated };
 }
 
 export async function loadCurrentSession(): Promise<SignedInUser | null> {

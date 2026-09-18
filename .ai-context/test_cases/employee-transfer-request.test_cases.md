@@ -668,3 +668,116 @@ Those scenarios belong to their owning feature test-case artefacts or `.ai-conte
 4. API01/API02 exception contracts are covered;
 5. unresolved decisions remain explicitly guarded instead of being invented;
 6. the file can be used directly as Gate 2 traceability evidence.
+
+---
+
+# Revision R2 — Same-Assignment Prevention and Approval Routing (2026-09-18)
+
+Derived from employee-transfer-request.spec.md v1.2.
+
+## Spec-derived cases
+
+| Test ID | Level | Maps to AC | Scenario | Expected |
+|---|---|---|---|---|
+| employee-transfer-request.UT14 | API | AC13 | Options endpoint loaded | The employee's currentAssignment is returned alongside the reference data |
+| employee-transfer-request.UT15 | Service | AC13 | Proposed location, department and role all match the current assignment | 400 UNCHANGED_ASSIGNMENT; nothing created; all three fields named |
+| employee-transfer-request.UT16 | Service | AC14 | Exactly one of location, department or role changes | Accepted |
+| employee-transfer-request.UT17 | Service | AC15 | Employee holds EMPLOYEE, MANAGER, HR, HRVP | Route recorded as STANDARD, MANAGER_TRANSFER, HR_TRANSFER, HR_TRANSFER |
+| employee-transfer-request.UT18 | Service | AC16 | The applicable route has no reachable approver | 409 APPROVER_UNAVAILABLE; nothing created |
+| employee-transfer-request.UT19 | Frontend | AC13 | Form selection matches the current assignment | Submission disabled with an explanation; no request sent |
+| employee-transfer-request.UT20 | Frontend | AC14 | One dimension is then changed | The warning clears and submission is enabled |
+| employee-transfer-request.UT21 | Frontend | AC13 | The server refuses an unchanged assignment the form did not catch | The refusal is reported to the employee |
+
+## Same-assignment prevention — layered coverage
+
+The rule is enforced in three places, and each is tested where it lives.
+
+## TC-SAME-01 — The form refuses before submitting
+
+- **Maps to:** AC13
+- Selecting the current location, department and role disables submission and explains why
+- **And** the submit handler is never called, so the client cannot send it even by pressing Enter.
+
+## TC-SAME-02 — The service refuses, whatever the form did
+
+- **Maps to:** AC13
+- A direct API call with all three dimensions unchanged returns 400 UNCHANGED_ASSIGNMENT
+- **And** names all three fields, because changing any one corrects the request
+- **And** the refusal happens before persistence is consulted: neither the reference lookup nor the
+  active-request lookup is reached.
+
+## TC-SAME-03 — The database refuses, whatever the service did
+
+- **Maps to:** AC13
+- A direct INSERT whose proposed values equal its current values is refused by
+  	ransfer_request_assignment_must_change
+- **Rationale:** the rule is a data-integrity invariant. A future importer, migration or fix script
+  must not be able to create a transfer that changes nothing.
+
+## TC-SAME-04 — A single changed dimension remains a valid transfer
+
+- **Maps to:** AC14
+- Parameterised over location only, department only and role only: each is accepted
+- **And** v1.1 Gate 1 decisions 4 to 6 therefore still hold.
+
+## TC-SAME-05 — The form behaves without a current assignment
+
+- **Maps to:** AC13
+- **Given** an options response that omits currentAssignment
+- **Then** the client check simply cannot fire, the form still submits, and the server's refusal is
+  what the employee sees
+- **Rationale:** the client check is a convenience. Losing it must degrade to the server's rule, not
+  to a crash.
+
+## Approval routing coverage
+
+## TC-ROUTE-01 — The route follows the subject, not the actor
+
+- **Maps to:** AC15
+- Parameterised over each role combination, including HR + MANAGER resolving to HR_TRANSFER
+- **And** the route is taken from the employee being transferred, never from who submitted.
+
+## TC-ROUTE-02 — The route is immutable after submission
+
+- **Maps to:** AC15
+- Granting the employee a further role after submission does not change the recorded route.
+
+## TC-ROUTE-03 — Approvers are snapshotted
+
+- **Maps to:** AC16
+- The created request records the reporting manager, the assigned HR and the department HRVP as they
+  stood at submission
+- **And** re-mapping the department afterwards does not change them.
+
+## TC-ROUTE-04 — Availability refusals
+
+- **Maps to:** AC16
+- No reporting manager on a route with a manager stage → 409 APPROVER_UNAVAILABLE
+- No assigned HR or HRVP on a route with an HR stage → 409
+- No organisation-level authority on an escalated route → 409
+- Each refusal names what is missing, creates nothing, and leaves the employee's single
+  active-request slot free.
+
+## TC-ROUTE-05 — Self-HR falls back to the HRVP
+
+- **Maps to:** AC16
+- An employee who is their own department's assigned HR is **not** counted as a reachable HR
+  approver for their own transfer
+- **And** submission succeeds when that department has an HRVP
+- **And** is refused when it does not.
+
+## TC-ROUTE-06 — A manager transfer needs no manager
+
+- **Maps to:** AC15, AC16
+- A MANAGER_TRANSFER submits successfully even with no reporting manager, because its route has no
+  manager stage
+- **And** an HR_TRANSFER submits successfully with no assigned HR, for the same reason.
+
+## Regression coverage that must stay green
+
+- Identity comes from the session; a client-supplied employeeId is ignored (AC8).
+- Payload validation, including the effective-date rule, runs before persistence (AC3, AC5).
+- An invalid organisational reference produces 404 and creates nothing (AC6).
+- A second request while one is active produces 409 ACTIVE_TRANSFER_EXISTS (AC7).
+- A persistence failure leaves no partial request (AC12).
+- The organisational snapshot is preserved (AC11).

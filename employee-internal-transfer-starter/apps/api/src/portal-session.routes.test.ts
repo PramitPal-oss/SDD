@@ -24,7 +24,7 @@ const asha = {
 
 function createService() {
   return {
-    listAccounts: jest.fn(),
+    searchAccounts: jest.fn(),
     signIn: jest.fn(),
     resolve: jest.fn(),
     signOut: jest.fn()
@@ -71,9 +71,13 @@ describe('portal-authentication.T08 API01 — selectable accounts', () => {
 
   // portal-authentication.UT01 / TC-API01-01
   it('lists the selectable portal users without a session', async () => {
-    service.listAccounts.mockResolvedValue([
-      { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' }
-    ] as never);
+    service.searchAccounts.mockResolvedValue({
+      accounts: [
+        { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' }
+      ],
+      total: 1,
+      truncated: false
+    } as never);
 
     const response = await request(app).get('/api/v1/auth/accounts');
 
@@ -82,15 +86,21 @@ describe('portal-authentication.T08 API01 — selectable accounts', () => {
       success: true,
       accounts: [
         { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' }
-      ]
+      ],
+      total: 1,
+      truncated: false
     });
   });
 
   // portal-authentication.UT02
   it('does not disclose employee master data through the accounts list', async () => {
-    service.listAccounts.mockResolvedValue([
-      { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' }
-    ] as never);
+    service.searchAccounts.mockResolvedValue({
+      accounts: [
+        { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' }
+      ],
+      total: 1,
+      truncated: false
+    } as never);
 
     const body = JSON.stringify((await request(app).get('/api/v1/auth/accounts')).body);
 
@@ -100,7 +110,7 @@ describe('portal-authentication.T08 API01 — selectable accounts', () => {
 
   // portal-authentication.TC-API01-05
   it('returns a safe error when accounts cannot be read', async () => {
-    service.listAccounts.mockRejectedValue(new Error('relation "employees" does not exist') as never);
+    service.searchAccounts.mockRejectedValue(new Error('relation "employees" does not exist') as never);
 
     const response = await request(app).get('/api/v1/auth/accounts');
 

@@ -771,3 +771,74 @@ This test-case file is complete when:
 5. `transfer-completion-notification.T01`–`T18` map to test or documentation/ADR verification evidence;
 6. unresolved Gate 1 decisions remain clearly blocked rather than invented;
 7. the artefact can be used as Gate 2 traceability evidence.
+
+---
+
+# Revision R2 — Stakeholder Access to the Confirmation (2026-09-18)
+
+Derived from 	ransfer-completion-notification.spec.md v1.2.
+
+## Spec-derived cases
+
+| Test ID | Level | Maps to AC | Scenario | Expected |
+|---|---|---|---|---|
+| 	ransfer-completion-notification.UT15 | API | AC12 | Reporting manager, assigned HR and organisation-level authority each request the confirmation | 200 each, with the correct ccessBasis |
+| 	ransfer-completion-notification.UT16 | Security/API | AC9 | An unrelated viewer requests the confirmation of a transfer that has **not** completed | 403, not 409 |
+
+## Access coverage
+
+## TC-ACC-01 — The subject still reads their own confirmation
+
+- **Maps to:** AC4, AC12
+- 200 with ccessBasis: SELF, and the approved department, location, role and effective date
+  unchanged from v1.1.
+
+## TC-ACC-02 — Each stakeholder reads it, with the right reason
+
+- **Maps to:** AC12
+- Parameterised over the reporting manager, the assigned HR and the organisation-level authority:
+  200, and ccessBasis matches the relationship.
+
+## TC-ACC-03 — An unrelated viewer is refused, and nothing leaks
+
+- **Maps to:** AC9
+- 403, and the body contains no department, location, role, effective date or completion timestamp.
+
+## TC-ACC-04 — Authorisation precedes the completion check
+
+- **Maps to:** AC9
+- **Given** an incomplete transfer
+- **When** an unrelated viewer asks for its confirmation
+- **Then** 403 — never 409
+- **And** an **authorised** viewer of the same incomplete transfer still receives 409
+- **Rationale:** a 409 would confirm to an unauthorised caller that the request exists and has not
+  completed. The ordering is the control, so it is asserted directly rather than assumed.
+
+## TC-ACC-05 — A non-existent request
+
+- **Maps to:** AC9
+- 404, for every viewer.
+
+## TC-ACC-06 — The operational endpoint keeps its own guard
+
+- **Maps to:** AC10 of employee-data-access-control
+- The completion-notification endpoint remains behind 	ransfer.orchestrate
+- **And** the organisation-level authority, holding organisation-wide read, receives 403 from it.
+
+## Revised expectations
+
+| Was (v1.1) | Now (v1.2) | Why |
+|---|---|---|
+| UT10: an employee accessing another employee's confirmation is denied, enforced by an ownership lookup followed by an existence probe | The same denial, now decided by the shared access rule; the manager, assigned HR, HRVP and authority are allowed | BRD §17.2 CR-008 |
+| The refusal order between 403 and 409 was implicit, because only the owner ever got past the ownership lookup | The order is explicit and tested: authorisation first | AC9, with a wider stakeholder set |
+
+## Regression coverage that must stay green
+
+- A notification is a consequence of a committed COMPLETED state and can never produce one
+  (AC1, AC2).
+- Both the recorded status and the outstanding-activity count must agree before any confirmation is
+  produced (UT02, UT03, UT08, UT13, UT14).
+- A rejected transfer never produces a confirmation (AC6, UT07).
+- Reprocessing is idempotent and produces no contradictory state (AC10, UT11).
+- A notification failure never reverts a completed transfer.
+- Completion remains auditable (AC11, UT12).

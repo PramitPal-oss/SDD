@@ -963,3 +963,101 @@ The status feature should remain functional before downstream records exist and 
 20. Generate `transfer-status-tracking.tasks.md`.
 
 --
+
+---
+
+# Revision R2 — Stakeholder Access and Route-Aware Stages (2026-09-18)
+
+Derived from .ai-context/specs/transfer-status-tracking.spec.md v1.2.
+
+## What changed
+
+1. The journey is readable by the subject employee **and** by that employee's own organisational
+   stakeholders, and by nobody else (BR-034, BUS-RULE-030).
+2. The journey presents the approval stages of the request's own route, and reports a stage the
+   route does not use as NOT_REQUIRED (BR-033).
+
+Unchanged: the view owns no state, composes from the request, the approval history and the
+downstream activities, names business functions rather than individual approvers, and exposes no
+error codes, retry counts or internal identifiers.
+
+## Access: from an ownership predicate to a shared decision
+
+v1.1 enforced ownership inside the SQL predicate — AND e.portal_user_id = \ — so another
+employee's request simply did not match. That is the right shape for a two-outcome rule and the
+wrong shape for a five-outcome one, because the basis is now part of the response.
+
+`	ext
+findStatusSource(requestId)
+   → the journey  +  the subject employee's EmployeeRelationFacts   (one query, via
+                                                                     employee_org_assignments)
+findViewerByPortalUserId(portalUserId)
+   → the viewer's employeeId and roles                              (one indexed query)
+
+service: resolveAccessBasis(viewer, facts)
+   → a basis   → compose and return, with accessBasis on the response
+   → null      → 403, and nothing from the journey enters the response
+`
+
+The protection is unchanged in strength: the decision is taken before any part of the journey is
+composed, let alone returned. What changed is that the decision can now name which relationship
+allowed it, which a boolean predicate cannot.
+
+listForEmployee — "my transfer requests" — stays strictly the signed-in employee's own list. It is
+a personal list, not a stakeholder view, so widening it would be wrong.
+
+## Route-aware composition
+
+`	ext
+required = stagesForRoute(source.approvalRoute)       imported from transfer-approval
+
+for each of MANAGER_REVIEW, HR_VALIDATION, ORG_AUTHORITY_REVIEW:
+  not in equired            → NOT_REQUIRED
+  approval recorded            → COMPLETED
+  rejected, and this is the
+    first required stage with
+    no recorded approval       → COMPLETED    the stage where the rejection happened
+  rejected, otherwise          → NOT_STARTED
+  status is this stage's
+    pending status             → PENDING
+  otherwise                    → NOT_STARTED
+`
+
+The stage list stays in a fixed display order — Manager, HR, Organisation-Level — so the journey has
+one shape whichever route it followed. A stage the route does not use is reported NOT_REQUIRED
+rather than omitted, so an employee can see it was not skipped by accident. This reuses the
+representation R1 already used for non-applicable downstream activities, so the employee-facing
+vocabulary does not grow.
+
+stagesForRoute is imported from the approval feature rather than restated, so the journey cannot
+describe a route the workflow does not implement.
+
+The rejection attribution generalises the v1.1 behaviour: v1.1 hard-coded "manager stage completed
+on rejection, HR stage completed if the manager had approved". The rule above produces the same
+result for the standard route and the right result for the escalated ones.
+
+## Source delta
+
+StatusSource gains pprovalRoute and croApproved. The repository derives croApproved with the
+same EXISTS shape already used for the manager and HR stages, in the same query.
+
+## Contract delta
+
+pprovalRoute and ccessBasis are added to the API01 response, and ORG_AUTHORITY_REVIEW joins
+the stage list. PENDING_CRO_APPROVAL joins the employee-facing status vocabulary, with the label
+"Awaiting organisation-level approval".
+
+## Failure handling delta
+
+| Condition | Response |
+|---|---|
+| Viewer has no relationship with the subject | 403; no stages, status or organisational values in the body |
+| Viewer's portal identity maps to no employee record | 403 |
+| Request does not exist | 404 |
+
+## Testing delta
+
+RED-first coverage for: each stakeholder basis returning 200 with the correct basis; each
+unauthorised caller returning 403 with a body asserted to contain no journey content; and the
+route-aware composition for both escalated routes, including NOT_REQUIRED stages, the escalated
+pending stakeholder, and rejection attribution on an escalated route.

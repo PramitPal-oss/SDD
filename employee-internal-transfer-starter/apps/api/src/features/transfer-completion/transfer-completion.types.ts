@@ -1,4 +1,5 @@
 import type { TransferStatus } from '../transfer-request/transfer-request.types.js';
+import type { AccessBasis, EmployeeRelationFacts } from '../employee-directory/employee-directory.types.js';
 
 export type NotificationStatus = 'PENDING' | 'SENT' | 'FAILED';
 
@@ -26,6 +27,8 @@ export interface CompletionConfirmation {
     effectiveDate: string;
   };
   completedAt: string | null;
+  /** Why the viewer was allowed to see this confirmation. */
+  accessBasis: AccessBasis;
 }
 
 export interface CompletionNotificationResult {
@@ -35,9 +38,16 @@ export interface CompletionNotificationResult {
 }
 
 export interface CompletionRepository {
-  findOwnedByRequestId(requestId: string, portalUserId: string): Promise<CompletionTransfer | null>;
+  /**
+   * Loads the transfer together with the organisational relationships of the employee it belongs
+   * to. The access decision is taken by `resolveAccessBasis` in the service, so the confirmation
+   * applies the same rule as the employee directory and transfer status.
+   */
+  findByRequestIdWithRelations(
+    requestId: string
+  ): Promise<{ transfer: CompletionTransfer; relations: EmployeeRelationFacts } | null>;
+  findViewerByPortalUserId(portalUserId: string): Promise<{ employeeId: string | null; roles: string[] } | null>;
   findByRequestId(requestId: string): Promise<CompletionTransfer | null>;
-  requestExists(requestId: string): Promise<boolean>;
   /** Idempotent: an existing completion record is returned rather than duplicated. */
   recordCompletionNotification(internalId: string, recipientEmployeeId: string): Promise<NotificationStatus>;
 }

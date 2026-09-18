@@ -13,10 +13,22 @@ import {
   loadApprovalView as defaultLoadView,
   loadPendingApprovals as defaultLoadPending,
   rejectRequest as defaultReject,
+  APPROVAL_ROUTE_LABELS,
+  type ApprovalRoute,
   type ApprovalView,
   type DecisionResult,
   type PendingApproval
 } from './approvalApi';
+
+/** Short wording for a queue entry; the full sentence is shown on the opened request. */
+const ROUTE_BADGE: Record<ApprovalRoute, string> = {
+  STANDARD: 'Employee transfer',
+  MANAGER_TRANSFER: 'Manager transfer',
+  HR_TRANSFER: 'HR transfer'
+};
+
+const routeLabel = (route: ApprovalRoute | undefined, labels: Record<string, string>) =>
+  (route && labels[route]) || '';
 
 interface Props {
   loadPendingApprovals?: () => Promise<PendingApproval[]>;
@@ -141,9 +153,12 @@ export function ApprovalPage({
                 className="hover:bg-accent/40 flex flex-col gap-3 rounded-lg border p-4 transition-colors sm:flex-row sm:items-center"
               >
                 <div className="flex-1 space-y-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{item.requestId}</span>
                     <Badge variant="secondary">{item.employeeName}</Badge>
+                    {routeLabel(item.approvalRoute, ROUTE_BADGE) && (
+                      <Badge variant="outline">{routeLabel(item.approvalRoute, ROUTE_BADGE)}</Badge>
+                    )}
                   </div>
                   <p className="text-muted-foreground text-sm">
                     {item.proposedDepartment}, {item.proposedLocation} ({item.proposedRole}),
@@ -165,6 +180,12 @@ export function ApprovalPage({
               <p className="text-muted-foreground text-sm">
                 {selected.employee.name} ({selected.employee.employeeId})
               </p>
+              {/* Why this request reached this approver, and which stage follows. */}
+              {routeLabel(selected.approvalRoute, APPROVAL_ROUTE_LABELS) && (
+                <p className="text-muted-foreground mt-1 text-sm">
+                  {routeLabel(selected.approvalRoute, APPROVAL_ROUTE_LABELS)}
+                </p>
+              )}
             </div>
 
             <Separator />
@@ -179,11 +200,23 @@ export function ApprovalPage({
                 {selected.proposedTransfer.role}
               </DetailRow>
               <DetailRow label="Effective date">{selected.proposedTransfer.effectiveDate}</DetailRow>
+              {/* The employee's organisational mapping, so the decision is made with context. */}
+              {selected.employee.currentManager && (
+                <DetailRow label="Reporting manager">{selected.employee.currentManager}</DetailRow>
+              )}
+              {selected.employee.assignedHr && (
+                <DetailRow label="Assigned HR">{selected.employee.assignedHr}</DetailRow>
+              )}
               {selected.proposedTransfer.reason && (
                 <DetailRow label="Employee reason">{selected.proposedTransfer.reason}</DetailRow>
               )}
               {selected.managerApprovalCompleted && (
                 <DetailRow label="Manager approval">
+                  <Badge variant="success">Completed</Badge>
+                </DetailRow>
+              )}
+              {selected.hrApprovalCompleted && (
+                <DetailRow label="HR validation">
                   <Badge variant="success">Completed</Badge>
                 </DetailRow>
               )}

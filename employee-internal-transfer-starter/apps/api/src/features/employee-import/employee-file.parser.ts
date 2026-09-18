@@ -65,7 +65,10 @@ export class XlsxEmployeeFileParser {
       rows.push({
         ...values,
         rowNumber,
+        // A blank manager is a legitimate top-level employee; a blank HRVP means the department has
+        // no HR Vice President mapped. A blank Assigned HR is an error, caught by the validator.
         managerEmployeeCode: values.managerEmployeeCode || null,
+        assignedHrvpEmployeeCode: values.assignedHrvpEmployeeCode || null,
       });
     }
     if (!rows.length)

@@ -17,7 +17,7 @@ describe('portal-authentication.T05 portal session repository', () => {
       { portal_user_id: 'local-employee', first_name: 'Asha', last_name: 'Rao', roles: ['EMPLOYEE'] }
     ]);
 
-    const accounts = await new PostgresPortalSessionRepository(pool).listAccounts();
+    const accounts = await new PostgresPortalSessionRepository(pool).listAccounts({ search: '', limit: 20 });
 
     expect(accounts).toEqual([
       {
@@ -38,7 +38,7 @@ describe('portal-authentication.T05 portal session repository', () => {
   it('only offers employees that have a portal user identifier and a role', async () => {
     const { pool, query } = createPool();
 
-    await new PostgresPortalSessionRepository(pool).listAccounts();
+    await new PostgresPortalSessionRepository(pool).listAccounts({ search: '', limit: 20 });
     const sql = query.mock.calls[0][0];
 
     expect(sql).toContain('portal_user_id IS NOT NULL');

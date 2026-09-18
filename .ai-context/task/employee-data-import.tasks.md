@@ -879,3 +879,76 @@ The `employee-data-import` task set is complete when:
 - security and failure-path validation passes;
 - architecture documentation reflects the implemented employee/master-data model;
 - no unresolved business decision has been silently inferred during implementation.
+
+---
+
+# Revision R2 — Organisational Mapping Columns (2026-09-18)
+
+Derived from employee-data-import.spec.md v1.4 and employee-organisation-mapping.spec.md.
+
+The implementation work is carried out under employee-organisation-mapping.tasks.md T05 to T09 and
+T12, because the rules being added are organisational-mapping rules that this feature carries rather
+than import rules of its own. The tasks below record the import-side scope and the mapping.
+
+## employee-data-import.T11 — Organisational columns in the workbook contract
+
+Extend the canonical column definition with Assigned HR Employee ID,
+Assigned HRVP Employee ID and Portal Roles, and carry them through the parser. A blank HRVP cell
+becomes 
+ull; a blank Assigned HR stays an error.
+
+- **Acceptance Mapping** — employee-data-import.AC12
+- **Spec Test Mapping** — employee-data-import.UT14
+- **Realised by** — employee-organisation-mapping.T05
+
+## employee-data-import.T12 — Organisational reference validation
+
+Validate that a referenced Assigned HR and HRVP resolve and hold the required role, and that a row
+granting HR or HRVP supplies a Reporting Manager.
+
+- **Acceptance Mapping** — employee-data-import.AC13
+- **Spec Test Mapping** — employee-data-import.UT15, UT16
+- **Realised by** — employee-organisation-mapping.T06, T07
+
+## employee-data-import.T13 — Relationship consistency validation
+
+Validate that rows of one department and location name one Assigned HR, rows of one department name
+one HRVP, no row contradicts a stored mapping, and the reporting lines contain no cycle.
+
+- **Acceptance Mapping** — employee-data-import.AC14
+- **Spec Test Mapping** — employee-data-import.UT17, UT18
+- **Realised by** — employee-organisation-mapping.T07
+
+## employee-data-import.T14 — Portal role grants
+
+Grant every declared role rather than a fixed EMPLOYEE; treat a blank cell as EMPLOYEE; refuse
+SUPER_ADMIN.
+
+- **Acceptance Mapping** — employee-data-import.AC15
+- **Spec Test Mapping** — employee-data-import.UT19, UT20
+- **Realised by** — employee-organisation-mapping.T06, T08
+
+## employee-data-import.T15 — Department HR mapping persistence
+
+Write the HR mapping once per department-and-location scope and the HRVP mapping once per
+department, inside the existing single transaction. Write no HR column onto an employee row.
+
+- **Acceptance Mapping** — employee-data-import.AC16
+- **Spec Test Mapping** — employee-data-import.UT21
+- **Realised by** — employee-organisation-mapping.T08
+
+## employee-data-import.T16 — Template and sample dataset
+
+Regenerate the standard template as a self-consistent example organisation with a column-rules
+sheet, and publish the 500-record sample dataset. Both are verified against the **production**
+parser and validator.
+
+- **Acceptance Mapping** — employee-data-import.AC11, AC12, AC16
+- **Spec Test Mapping** — employee-data-import.UT22, UT23
+- **Realised by** — employee-organisation-mapping.T09, T12
+
+## Unchanged by R2
+
+Access control (employee.import on SUPER_ADMIN only), the bounded in-memory upload, the file and
+row limits, atomicity, the failure-safety guarantees, and the audit-event shape. No task above
+alters them, and the existing tests for each remain green.

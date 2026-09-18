@@ -999,3 +999,52 @@ Implementation: structural validation added
 ```
 
 Do not intentionally make every test fail by introducing artificial defects. The RED result should occur naturally because the required behaviour has not yet been implemented.
+
+---
+
+# Revision R2 — Organisational Mapping Columns (2026-09-18)
+
+Derived from employee-data-import.spec.md v1.4.
+
+The organisational rules the import now enforces are specified and verified once, in
+employee-organisation-mapping.test_cases.md. The table below maps this feature's new acceptance
+criteria onto those cases so the traceability chain stays complete from either direction.
+
+| Test ID | Maps to AC | Scenario | Expected | Realised by |
+|---|---|---|---|---|
+| employee-data-import.UT14 | AC12 | Workbook omits Assigned HR Employee ID | Rejected with the missing column named | employee-organisation-mapping.UT01, TC-IMP-01 |
+| employee-data-import.UT15 | AC13 | Assigned HR unresolvable, or holds no HR role | Rejected; nothing persisted | employee-organisation-mapping.UT04, UT09 |
+| employee-data-import.UT16 | AC13 | Row grants HR with no Manager Employee ID | HR_USER_REQUIRES_MANAGER | employee-organisation-mapping.UT03 |
+| employee-data-import.UT17 | AC14 | Two rows of one department and location name different HR users | CONFLICTING_HR_ASSIGNMENT | employee-organisation-mapping.UT05, TC-IMP-05 |
+| employee-data-import.UT18 | AC14 | Reporting lines form a cycle | CIRCULAR_MANAGEMENT | employee-organisation-mapping.UT06, TC-IMP-07 |
+| employee-data-import.UT19 | AC15 | Row declares EMPLOYEE;MANAGER | Both roles granted | employee-organisation-mapping.UT07 |
+| employee-data-import.UT20 | AC15 | Row declares SUPER_ADMIN | ROLE_NOT_IMPORTABLE | employee-organisation-mapping.UT07, TC-IMP-02 |
+| employee-data-import.UT21 | AC16 | Two employees share a department and location | One HR mapping write for the scope; no HR column on the employee rows | employee-organisation-mapping.UT08, TC-IMP-09 |
+| employee-data-import.UT22 | AC11, AC12 | Downloaded template parsed and validated by the real import | No validation errors | employee-organisation-mapping.UT10, TC-IMP-10 |
+| employee-data-import.UT23 | AC8, AC16 | The 500-record sample workbook validated | Exactly 500 rows, no validation errors | employee-organisation-mapping.UT16, TC-DATA-* |
+
+## Regression coverage that must stay green
+
+R2 adds columns and relationship rules; it changes none of the guarantees below. Each already has
+coverage in this file, and each must remain green:
+
+- employee.import is held only by SUPER_ADMIN; EMPLOYEE, MANAGER, HR, HRVP and CRO
+  sessions all receive 403 from the import and template endpoints (AC2).
+- Missing columns, missing values, duplicate identities and invalid employment statuses are reported
+  with row and field (AC3–AC5).
+- A workbook with one invalid row among many valid ones imports **zero** rows (AC7).
+- A technical failure mid-import leaves no partial dataset, rolls back, and returns a safe error
+  (AC10).
+- File-type, file-size and row limits are enforced server-side and are unchanged by the three added
+  columns.
+- Audit events carry no workbook content and no employee PII.
+
+## Revised expectations
+
+Two existing expectations change shape rather than substance, and their tests were updated with the
+implementation:
+
+| Was | Now | Why |
+|---|---|---|
+| Every imported employee receives the EMPLOYEE role | Every imported employee receives the roles the Portal Roles column declares; a blank cell still yields EMPLOYEE | AC15. The blank-cell behaviour is what preserves R1 |
+| The workbook has nine columns | The workbook has twelve | AC12 |

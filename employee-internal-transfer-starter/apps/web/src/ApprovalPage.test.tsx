@@ -5,6 +5,7 @@ import { ApprovalPage } from './features/transfer-approval/ApprovalPage';
 const pending = [{
   requestId: 'TRF-000001',
   employeeName: 'Asha Rao',
+  approvalRoute: 'STANDARD',
   proposedDepartment: 'Finance',
   proposedLocation: 'Bengaluru',
   proposedRole: 'Analyst',
@@ -15,11 +16,26 @@ const pending = [{
 
 const approvalView = {
   requestId: 'TRF-000001',
-  employee: { employeeId: 'E001', name: 'Asha Rao', currentDepartment: 'Engineering', currentLocation: 'Kolkata', currentRole: 'Software Engineer' },
+  approvalRoute: 'STANDARD',
+  employee: {
+    employeeId: 'E001', name: 'Asha Rao', currentDepartment: 'Engineering',
+    currentLocation: 'Kolkata', currentRole: 'Software Engineer',
+    currentManager: 'Vikram Sen', assignedHr: 'Meera Iyer'
+  },
   proposedTransfer: { department: 'Finance', location: 'Bengaluru', role: 'Analyst', effectiveDate: '2999-10-01', reason: 'Career growth' },
   requestStatus: 'PENDING_MANAGER_APPROVAL',
   pendingWith: 'MANAGER',
-  managerApprovalCompleted: false
+  managerApprovalCompleted: false,
+  hrApprovalCompleted: false,
+  history: []
+};
+
+/** A manager's own transfer: HR validates it, then the organisation-level authority approves. */
+const managerTransferView = {
+  ...approvalView,
+  approvalRoute: 'MANAGER_TRANSFER',
+  requestStatus: 'PENDING_HR_APPROVAL',
+  pendingWith: 'HR'
 };
 
 function renderPage(overrides: Record<string, unknown> = {}) {
@@ -114,5 +130,58 @@ describe('transfer-approval-workflow.T17/T18/T19 approval experience', () => {
   it('shows an empty state when nothing is pending', async () => {
     renderPage({ loadPendingApprovals: vi.fn().mockResolvedValue([]) });
     expect(await screen.findByText(/no transfer requests are waiting/i)).toBeInTheDocument();
+  });
+});
+
+/**
+ * transfer-approval-workflow.T32 — the approver-facing context added by revision R2.
+ *
+ * An approver on an escalated route needs to know why the request reached them, and the
+ * organisational mapping of the employee they are judging.
+ */
+describe('transfer-approval-workflow.T32 approval route context', () => {
+  it('UT02 — labels the approval route in the queue and on the opened request', async () => {
+    renderPage();
+    expect(await screen.findByText('Employee transfer')).toBeInTheDocument();
+    await openRequest();
+    expect(
+      await screen.findByText(/manager confirmation, then HR validation/i)
+    ).toBeInTheDocument();
+  });
+
+  it('UT21 — explains an escalated route to its approver', async () => {
+    renderPage({
+      loadPendingApprovals: vi.fn().mockResolvedValue([
+        { ...pending[0], approvalRoute: 'MANAGER_TRANSFER', requestStatus: 'PENDING_HR_APPROVAL', pendingWith: 'HR' }
+      ]),
+      loadApprovalView: vi.fn().mockResolvedValue(managerTransferView)
+    });
+    expect(await screen.findByText('Manager transfer')).toBeInTheDocument();
+    await openRequest();
+    expect(
+      await screen.findByText(/HR validation, then organisation-level approval/i)
+    ).toBeInTheDocument();
+  });
+
+  it('UT02 — shows the employee organisational mapping the decision needs', async () => {
+    renderPage();
+    await openRequest();
+    expect(await screen.findByText('Vikram Sen')).toBeInTheDocument();
+    expect(screen.getByText('Meera Iyer')).toBeInTheDocument();
+  });
+
+  it('shows which earlier stage has already been decided on an escalated route', async () => {
+    renderPage({
+      loadApprovalView: vi.fn().mockResolvedValue({
+        ...managerTransferView,
+        requestStatus: 'PENDING_CRO_APPROVAL',
+        pendingWith: 'CRO',
+        hrApprovalCompleted: true
+      })
+    });
+    await openRequest();
+    // Exact text, so the detail label is matched and not the route sentence that also mentions it.
+    expect(await screen.findByText('HR validation')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
   });
 });

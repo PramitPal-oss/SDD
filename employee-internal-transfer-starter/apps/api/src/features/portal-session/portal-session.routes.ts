@@ -2,7 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { readSessionCookie, clearedSessionCookie, serialiseSessionCookie } from './portal-session.cookies.js';
 import { SignInFailedError } from './portal-session.errors.js';
-import type { PortalSessionService } from './portal-session.service.js';
+import {
+  DEFAULT_ACCOUNT_RESULTS,
+  MAX_ACCOUNT_RESULTS,
+  type PortalSessionService
+} from './portal-session.service.js';
 import type { AuthenticatedPortalUser } from './portal-session.types.js';
 
 // Any extra field the caller sends — roles, permissions, employeeId — is stripped here and never
@@ -10,6 +14,13 @@ import type { AuthenticatedPortalUser } from './portal-session.types.js';
 // Stripping rather than rejecting is what the acceptance criterion asks for: the values are ignored.
 const signInSchema = z.object({
   portalUserId: z.string().trim().min(1)
+});
+
+// The search term is untrusted text bound into an ILIKE pattern as a parameter, never concatenated
+// into SQL. Bounding the length here keeps a pathological pattern out of the query planner.
+const accountQuerySchema = z.object({
+  q: z.string().max(150).default(''),
+  limit: z.coerce.number().int().positive().max(MAX_ACCOUNT_RESULTS).default(DEFAULT_ACCOUNT_RESULTS)
 });
 
 interface RouterOptions {
@@ -36,9 +47,23 @@ export function createPortalSessionRouter(service: PortalSessionService, options
   const router = Router();
 
   // API01 — reachable before sign-in, because the sign-in screen must render without a session.
-  router.get('/accounts', async (_req, res, next) => {
+  // Searched and bounded server-side: `?q=` filters, `?limit=` pages, and the service caps both.
+  router.get('/accounts', async (req, res, next) => {
     try {
-      res.status(200).json({ success: true, accounts: await service.listAccounts() });
+      const parsed = accountQuerySchema.safeParse({
+        q: req.query.q ?? '',
+        limit: req.query.limit ?? DEFAULT_ACCOUNT_RESULTS
+      });
+      if (!parsed.success) {
+        res.status(400).json({
+          success: false,
+          error: 'VALIDATION_ERROR',
+          message: 'Invalid account search parameters.'
+        });
+        return;
+      }
+      const result = await service.searchAccounts(parsed.data.q, parsed.data.limit);
+      res.status(200).json({ success: true, ...result });
     } catch (error) {
       next(error);
     }

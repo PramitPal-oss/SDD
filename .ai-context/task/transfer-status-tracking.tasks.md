@@ -1417,3 +1417,62 @@ This task set is complete when:
 - `.ai-context/architecture.md` reflects the final read-model design;
 - any required ADR exists;
 - Gate 2 can trace implementation from task IDs back to AC/API/test IDs.
+
+---
+
+# Revision R2 — Stakeholder Access and Route-Aware Stages (2026-09-18)
+
+Derived from 	ransfer-status-tracking.spec.md v1.2 and
+	ransfer-status-tracking.plan.md "Revision R2".
+
+## transfer-status-tracking.T16 — Relationship-based access to a journey
+
+**Objective**
+
+Replace the ownership predicate with the shared access decision, without weakening the protection.
+
+**Scope**
+
+- indStatusSource(requestId) returns the journey **and** the subject employee's relation facts in
+  one query, via employee_org_assignments. The ownership predicate is removed from the SQL.
+- indViewerByPortalUserId resolves the viewer's employee id and roles.
+- The service calls esolveAccessBasis and refuses with 403 before the journey is composed.
+- ccessBasis is added to the journey view.
+- listForEmployee — "my transfer requests" — stays strictly the signed-in employee's own list.
+
+- **Acceptance Mapping** — AC11, AC13
+- **Spec Test Mapping** — UT16, UT17, and employee-data-access-control.UT10, UT11
+- **Done when** the subject, their manager, their assigned HR, their department HRVP and the
+  organisation-level authority each receive the journey with the correct basis; every other caller
+  receives 403; and the refusal body is asserted to contain no stages, status or organisational
+  values.
+
+## transfer-status-tracking.T17 — Route-aware journey composition
+
+**Objective**
+
+Present the approval stages of the request's own route.
+
+**Scope**
+
+- StatusSource gains pprovalRoute and croApproved, the latter derived with the same EXISTS
+  shape already used for the manager and HR stages, in the same query.
+- The composer derives the required stages with stagesForRoute, imported from 	ransfer-approval
+  so the journey cannot describe a route the workflow does not implement.
+- A stage the route does not use is NOT_REQUIRED; a stage awaiting a decision is PENDING; the
+  stage at which a rejection occurred is COMPLETED.
+- ORG_AUTHORITY_REVIEW joins the stage list in fixed display order after HR validation.
+- PENDING_CRO_APPROVAL joins the employee-facing status vocabulary as "Awaiting organisation-level
+  approval".
+
+- **Acceptance Mapping** — AC14
+- **Spec Test Mapping** — UT18, UT19, UT20, UT21
+- **Done when** a manager transfer shows Manager Review as NOT_REQUIRED, an HR transfer shows HR
+  Validation as NOT_REQUIRED, the escalated stage becomes the pending stakeholder in its turn, and
+  a completed escalated journey leaves no stage pending.
+
+## Unchanged by R2
+
+The view owns no state; it names business functions rather than individual approvers; it exposes no
+error codes, retry counts or internal identifiers; and it cannot change workflow state. Their tests
+remain green.

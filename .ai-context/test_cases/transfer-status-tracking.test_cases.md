@@ -906,3 +906,137 @@ Cross-feature full-journey tests belong in `.ai-context/test_cases/_integration.
 5. `T01`–`T24` have test/documentation/traceability coverage;
 6. unresolved Gate 1 decisions remain blocked instead of being silently invented;
 7. the artefact is suitable for Gate 2 evidence.
+
+---
+
+# Revision R2 — Stakeholder Access and Route-Aware Stages (2026-09-18)
+
+Derived from 	ransfer-status-tracking.spec.md v1.2.
+
+## Spec-derived cases
+
+| Test ID | Level | Maps to AC | Scenario | Expected |
+|---|---|---|---|---|
+| 	ransfer-status-tracking.UT16 | API | AC13 | Reporting manager, assigned HR, department HRVP and organisation-level authority each request the journey | 200 each, with the correct ccessBasis |
+| 	ransfer-status-tracking.UT17 | Security/API | AC11 | Manager of another team, HR user of another department, unrelated employee, employee-data administrator, or an identity with no employee record | 403; no journey content in the body |
+| 	ransfer-status-tracking.UT18 | Composition | AC14 | Manager transfer route viewed | Manager Review NOT_REQUIRED; HR Validation pending |
+| 	ransfer-status-tracking.UT19 | Composition | AC14 | HR transfer route viewed | HR Validation NOT_REQUIRED; Manager Review pending |
+| 	ransfer-status-tracking.UT20 | Composition | AC14 | Escalated stage pending | Organisation-Level Authority is the pending stakeholder |
+| 	ransfer-status-tracking.UT21 | Composition | AC9, AC14 | Escalated route approved and completed | Both applicable approval stages completed; nothing pending |
+
+## Access coverage
+
+## TC-ACC-01 — The subject still reads their own journey
+
+- **Maps to:** AC13
+- 200 with ccessBasis: SELF
+- **Rationale:** the access rule was widened, and the first thing to prove is that the original
+  reader did not lose access.
+
+## TC-ACC-02 — Each stakeholder reads it, with the right reason
+
+- **Maps to:** AC13
+- Parameterised over the reporting manager, the assigned HR, the department HRVP and the authority:
+  200, and ccessBasis matches the relationship
+- **Rationale:** asserting the basis means a decision that grants access for the *wrong* reason
+  fails, not just one that refuses wrongly.
+
+## TC-ACC-03 — Every unauthorised caller is refused, and nothing leaks
+
+- **Maps to:** AC11
+- Parameterised over the manager of another team, the HR user of another department, an unrelated
+  employee, the employee-data administrator and an identity with no employee record
+- **Then** 403
+- **And** the body is asserted to contain no stages, no overallStatus and no organisational
+  value — a status-only assertion would pass on a body that leaked the journey.
+
+## TC-ACC-04 — A non-existent request is distinguishable from an unauthorised one
+
+- **Maps to:** AC11
+- A non-existent reference returns 404; an unauthorised one returns 403
+- **Rationale:** a transfer reference is not enumerable the way an employee code is, and a
+  legitimate stakeholder benefits from knowing they were refused. Recorded as
+  employee-data-access-control Gate 1 decision 2.
+
+## TC-ACC-05 — "My transfer requests" stays personal
+
+- **Maps to:** AC1
+- The list endpoint returns only the signed-in employee's own requests, for every viewer — including
+  the organisation-level authority, who can read any specific journey but has no personal list of
+  somebody else's requests.
+
+## TC-ACC-06 — The decision precedes composition
+
+- **Maps to:** AC11
+- On a refusal, the journey is never composed, so no stage, status or pending action can reach the
+  response even accidentally.
+
+## Route-aware composition coverage
+
+## TC-STAGE-01 — The standard route
+
+- **Maps to:** AC14
+- Manager Review and HR Validation applicable; Organisation-Level Approval NOT_REQUIRED
+- **And** the pending stakeholder is Manager, then HR, in turn.
+
+## TC-STAGE-02 — The manager transfer route
+
+- **Maps to:** AC14
+- Manager Review NOT_REQUIRED; HR Validation then Organisation-Level Approval applicable
+- **And** the pending stakeholder list never names a Manager.
+
+## TC-STAGE-03 — The HR transfer route
+
+- **Maps to:** AC14
+- HR Validation NOT_REQUIRED; Manager Review then Organisation-Level Approval applicable
+- **And** the pending stakeholder list never names HR.
+
+## TC-STAGE-04 — A not-required stage is never outstanding
+
+- **Maps to:** AC10, AC14
+- A NOT_REQUIRED approval stage never appears in pendingActions
+- **And** never prevents a journey from being complete — the same guarantee R1 already gave
+  non-applicable downstream activities.
+
+## TC-STAGE-05 — Stage order is stable across routes
+
+- **Maps to:** AC14
+- The stage list is always Request Submitted, Manager Review, HR Validation, Organisation-Level
+  Approval, then the downstream stages, then Transfer Complete
+- **Rationale:** one journey shape whichever route was followed, so the employee is not shown a
+  different skeleton depending on who they are.
+
+## TC-STAGE-06 — Rejection attribution on an escalated route
+
+- **Maps to:** AC8, AC14
+- A rejection marks the stage that was awaiting a decision as concluded, earlier stages as
+  completed, later stages as not started
+- **And** a NOT_REQUIRED stage stays NOT_REQUIRED
+- **And** nothing is represented as a technical failure.
+
+## TC-STAGE-07 — The route is reported
+
+- **Maps to:** AC14
+- The response carries pprovalRoute, so the journey is explainable to the employee rather than
+  appearing to skip a stage.
+
+## TC-STAGE-08 — Self-consistency on every route
+
+- **Maps to:** AC9, AC14
+- For a COMPLETED request on any route, no stage remains PENDING, NOT_STARTED or FAILED, and
+  pendingActions is empty.
+
+## Revised expectations
+
+| Was (v1.1) | Now (v1.2) | Why |
+|---|---|---|
+| UT12: an employee requesting another employee's request is denied, enforced by an ownership predicate in SQL | The same denial, now decided by the shared access rule after loading the subject's relationships; the manager, assigned HR, HRVP and authority are allowed | BRD §17.2 CR-008. No employee gained access to another employee's request |
+| The journey had three approval-related stages fixed for every request | The journey presents the stages of the request's own route, marking unused ones NOT_REQUIRED | AC14 |
+
+## Regression coverage that must stay green
+
+- The view owns no state and cannot change workflow state (AC12, UT13).
+- Business functions are named, not individual approvers (AC3–AC7).
+- No error code, retry count or internal identifier is exposed (UT15 and the serialisation assertion).
+- Downstream stage representation, including FAILED and NOT_REQUIRED (UT07, UT11, UT15).
+- A safe 500 hides internal failure detail.

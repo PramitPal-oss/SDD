@@ -9,18 +9,23 @@ import type {
   ActorRole,
   ApprovalActor,
   ApprovalDecisionInput,
+  ApprovalHistoryEntry,
   ApprovalRepository,
+  ApprovalRoute,
   ApprovalTransferView,
   PendingApprovalSummary
 } from './transfer-approval.types.js';
 
 export interface ApprovalViewResponse {
   requestId: string;
+  approvalRoute: ApprovalRoute;
   employee: ApprovalTransferView['employee'];
   proposedTransfer: ApprovalTransferView['proposedTransfer'];
   requestStatus: ApprovalTransferView['status'];
   pendingWith: ActorRole | null;
   managerApprovalCompleted: boolean;
+  hrApprovalCompleted: boolean;
+  history: ApprovalHistoryEntry[];
 }
 
 export interface DecisionResponse {
@@ -36,6 +41,9 @@ export interface TransferApprovalServiceDependencies {
   repository: ApprovalRepository;
   onApproved?: (requestId: string) => Promise<void>;
 }
+
+const FORBIDDEN_REVIEW = 'You are not authorised to review this request';
+const FORBIDDEN_ACTION = 'You are not authorised to approve this request';
 
 export class TransferApprovalService {
   private readonly repository: ApprovalRepository;
@@ -58,18 +66,25 @@ export class TransferApprovalService {
   async getApprovalView(requestId: string, portalUserId: string): Promise<ApprovalViewResponse> {
     const actor = await this.resolveActor(portalUserId);
     const transfer = await this.loadTransfer(requestId);
-    this.assertAuthorisedForStage(transfer, actor);
+    await this.assertAuthorisedForStage(transfer, actor, FORBIDDEN_REVIEW);
     return {
       requestId: transfer.requestId,
+      approvalRoute: transfer.approvalRoute,
       employee: transfer.employee,
       proposedTransfer: transfer.proposedTransfer,
       requestStatus: transfer.status,
       pendingWith: pendingRoleFor(transfer.status),
-      managerApprovalCompleted: transfer.managerApprovalCompleted
+      managerApprovalCompleted: transfer.managerApprovalCompleted,
+      hrApprovalCompleted: transfer.hrApprovalCompleted,
+      history: await this.repository.listHistory(transfer.internalId)
     };
   }
 
-  async decide(requestId: string, portalUserId: string, input: ApprovalDecisionInput): Promise<DecisionResponse> {
+  async decide(
+    requestId: string,
+    portalUserId: string,
+    input: ApprovalDecisionInput
+  ): Promise<DecisionResponse> {
     const decision = input?.decision;
     if (decision !== 'APPROVE' && decision !== 'REJECT') {
       throw new TransferApprovalError(400, 'INVALID_DECISION', 'Invalid approval decision');
@@ -82,15 +97,15 @@ export class TransferApprovalService {
 
     const actor = await this.resolveActor(portalUserId);
     const transfer = await this.loadTransfer(requestId);
-    const actingRole = this.assertAuthorisedForStage(transfer, actor);
+    const actingRole = await this.assertAuthorisedForStage(transfer, actor, FORBIDDEN_ACTION);
 
     const stage = stageFor(transfer.status);
     if (!stage) {
       throw new TransferApprovalError(409, 'NOT_AVAILABLE', 'Request is not available for approval');
     }
 
-    const newStatus = nextStatusFor(transfer.status, decision);
-    assertTransition(transfer.status, newStatus);
+    const newStatus = nextStatusFor(transfer.approvalRoute, transfer.status, decision);
+    assertTransition(transfer.approvalRoute, transfer.status, newStatus);
 
     const applied = await this.repository.recordDecision({
       internalId: transfer.internalId,
@@ -123,7 +138,7 @@ export class TransferApprovalService {
   private async resolveActor(portalUserId: string): Promise<ApprovalActor> {
     const actor = await this.repository.findActorByPortalUserId(portalUserId);
     if (!actor) {
-      throw new TransferApprovalError(403, 'FORBIDDEN', 'You are not authorised to review this request');
+      throw new TransferApprovalError(403, 'FORBIDDEN', FORBIDDEN_REVIEW);
     }
     return actor;
   }
@@ -136,7 +151,18 @@ export class TransferApprovalService {
     return transfer;
   }
 
-  private assertAuthorisedForStage(transfer: ApprovalTransferView, actor: ApprovalActor): ActorRole {
+  /**
+   * Decides whether this actor is the named approver for the stage the request is currently at.
+   *
+   * The approver identities are the ones snapshotted on the request at submission, so a later
+   * change to the department's HR mapping or to the employee's manager cannot move an in-flight
+   * request to a different approver.
+   */
+  private async assertAuthorisedForStage(
+    transfer: ApprovalTransferView,
+    actor: ApprovalActor,
+    message: string
+  ): Promise<ActorRole> {
     const requiredRole = pendingRoleFor(transfer.status);
     if (!requiredRole) {
       throw new TransferApprovalError(409, 'NOT_AVAILABLE', 'Request is not available for approval');
@@ -144,19 +170,52 @@ export class TransferApprovalService {
 
     // An employee never approves their own transfer, whatever roles they hold.
     if (actor.employeeId && actor.employeeId === transfer.employeeInternalId) {
-      throw new TransferApprovalError(403, 'FORBIDDEN', 'You are not authorised to approve this request');
+      throw new TransferApprovalError(403, 'SELF_APPROVAL_FORBIDDEN', message);
     }
 
+    const actingRole = this.actingRoleFor(transfer, actor, requiredRole, message);
+
+    /*
+     * Circular approval: an approver who reports to the employee being transferred would be
+     * reviewing their own manager. Refusing rather than silently allowing it keeps the decision
+     * meaningful; for the HR stage the departmental HRVP remains eligible and is the intended
+     * fallback approver.
+     */
+    if (actor.employeeId && (await this.repository.reportsTo(actor.employeeId, transfer.employeeInternalId))) {
+      throw new TransferApprovalError(403, 'CIRCULAR_APPROVAL_FORBIDDEN', message);
+    }
+
+    return actingRole;
+  }
+
+  private actingRoleFor(
+    transfer: ApprovalTransferView,
+    actor: ApprovalActor,
+    requiredRole: ActorRole,
+    message: string
+  ): ActorRole {
     if (requiredRole === 'MANAGER') {
       if (!actor.employeeId || actor.employeeId !== transfer.managerEmployeeId) {
-        throw new TransferApprovalError(403, 'FORBIDDEN', 'You are not authorised to approve this request');
+        throw new TransferApprovalError(403, 'FORBIDDEN', message);
       }
       return 'MANAGER';
     }
 
-    if (!actor.roles.includes('HR')) {
-      throw new TransferApprovalError(403, 'FORBIDDEN', 'You are not authorised to approve this request');
+    if (requiredRole === 'HR') {
+      const holdsHrRole = actor.roles.includes('HR') || actor.roles.includes('HRVP');
+      if (!holdsHrRole || !actor.employeeId) {
+        throw new TransferApprovalError(403, 'FORBIDDEN', message);
+      }
+      // The assigned HR for the employee's department and location, or that department's HRVP.
+      // Holding the HR role alone is not enough: an HR user from another department is refused.
+      if (actor.employeeId === transfer.hrEmployeeId) return 'HR';
+      if (actor.employeeId === transfer.hrvpEmployeeId) return 'HRVP';
+      throw new TransferApprovalError(403, 'FORBIDDEN', message);
     }
-    return 'HR';
+
+    if (!actor.roles.includes('CRO')) {
+      throw new TransferApprovalError(403, 'FORBIDDEN', message);
+    }
+    return 'CRO';
   }
 }

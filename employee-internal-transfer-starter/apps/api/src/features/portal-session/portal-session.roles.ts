@@ -8,12 +8,14 @@ const ROLE_LABELS: Record<string, string> = {
   EMPLOYEE: 'Employee',
   MANAGER: 'Manager',
   HR: 'Human Resources',
+  HRVP: 'HR Vice President',
+  CRO: 'Chief Resourcing Officer',
   SUPER_ADMIN: 'Super Administrator'
 };
 
 // Most specific role first, so a user holding several is described by the one that explains what
 // they are here to do.
-const ROLE_PRECEDENCE = ['SUPER_ADMIN', 'HR', 'MANAGER', 'EMPLOYEE'];
+const ROLE_PRECEDENCE = ['SUPER_ADMIN', 'CRO', 'HRVP', 'HR', 'MANAGER', 'EMPLOYEE'];
 
 export function roleLabel(code: string): string {
   return ROLE_LABELS[code] ?? code;

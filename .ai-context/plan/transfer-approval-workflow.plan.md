@@ -984,3 +984,157 @@ The approval workflow does not itself perform those downstream activities.
 21. Generate `transfer-approval-workflow.tasks.md`.
 
 ---
+
+---
+
+# Revision R2 — Role-Dependent Approval Routes (2026-09-18)
+
+Derived from .ai-context/specs/transfer-approval-workflow.spec.md v1.2 and
+.ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md D3.
+
+## What changed
+
+The approval chain now depends on what the **transferring employee** is. Two previously approved
+decisions changed with it: v1.1 Gate 1 decision 14 (no additional approval levels) is superseded for
+the escalated routes, and decision 4 (any HR user may validate) is narrowed to the employee's own
+HR. Both are recorded as BRD §17.2 CR-001 and CR-002.
+
+Unchanged: explicit persisted state, the status-conditional update that makes concurrent and stale
+decisions safe, the append-only history, one final decision per stage, mandatory rejection comments,
+and the transactional coupling of status and history.
+
+## The route table replaces the transition table
+
+v1.1 held one ALLOWED_TRANSITIONS map. v1.2 holds one **route** table and derives transitions from
+it:
+
+`	ext
+ROUTE_SEQUENCE
+  STANDARD          [ PENDING_MANAGER_APPROVAL, PENDING_HR_APPROVAL  ]
+  MANAGER_TRANSFER  [ PENDING_HR_APPROVAL,      PENDING_CRO_APPROVAL ]
+  HR_TRANSFER       [ PENDING_MANAGER_APPROVAL, PENDING_CRO_APPROVAL ]
+
+allowedTransitions(route, from):
+  from is in the route's sequence  → [ next in sequence, or APPROVED; REJECTED ]
+  from is SUBMITTED                → [ sequence[0] ]
+  from is APPROVED                 → [ IN_PROGRESS ]     owned by orchestration
+  from is IN_PROGRESS              → [ COMPLETED ]       owned by orchestration
+  otherwise                        → [ ]                 terminal
+`
+
+Two consequences worth stating. Adding a route is a data change to one table, not new branching
+through the service. And a transition valid on *another* route is refused — a manager transfer has
+no manager-confirmation stage at all, and the table says so rather than a conditional saying so.
+
+Every route has exactly two approval stages. That is the design constraint that satisfies "do not
+introduce unnecessary approval levels" while adding the escalation: the escalation **replaces** a
+standard stage.
+
+## Approver authorisation
+
+`	ext
+assertAuthorisedForStage(transfer, actor):
+
+  requiredRole = pendingRoleFor(status)        MANAGER | HR | CRO, else 409
+  actor is the subject                         → 403 SELF_APPROVAL_FORBIDDEN
+  actingRole = actingRoleFor(...)              see below, else 403
+  actor reports to the subject                 → 403 CIRCULAR_APPROVAL_FORBIDDEN
+  → actingRole
+
+actingRoleFor:
+  MANAGER stage  actor === transfer.managerEmployeeId                        → MANAGER
+  HR stage       holds HR or HRVP AND actor === transfer.hrEmployeeId        → HR
+                 holds HR or HRVP AND actor === transfer.hrvpEmployeeId      → HRVP
+  CRO stage      holds CRO                                                   → CRO
+`
+
+The approver identities come from the **snapshot on the request**, never from a live resolution, so
+re-mapping a department cannot move an in-flight request to a different approver.
+
+Holding the HR role is no longer sufficient. An HR user from another department is refused, which
+is the narrowing CR-002 records.
+
+HRVP is reported as the acting role when the HR Vice President acts, so the history records which
+of the two eligible HR approvers decided.
+
+### Circular approval
+
+`sql
+WITH RECURSIVE chain(id, manager_employee_id, depth) AS (
+  SELECT id, manager_employee_id, 0 FROM employees WHERE id = :actor
+  UNION ALL
+  SELECT e.id, e.manager_employee_id, c.depth + 1
+    FROM employees e JOIN chain c ON e.id = c.manager_employee_id
+   WHERE c.depth < 20
+)
+SELECT EXISTS (SELECT 1 FROM chain WHERE id = :subject AND depth > 0)
+`
+
+A walk up the actor's reporting line looking for the subject. The depth bound is a safety net: the
+schema forbids an employee managing themself but not a longer cycle introduced by bad master data,
+and a recursive query must terminate regardless of the data.
+
+Applied at **every** stage, not only the HR stage. If a manager somehow reports to the employee they
+are reviewing, refusing is right. For the HR stage the department's HRVP remains eligible, so the
+request is not stalled — which is the job PDD-005 gives the HRVP.
+
+Cost: one query per decision. Acceptable for an operation that already runs a transaction.
+
+## Routing a submission
+
+outeSubmitted now reads the request's pproval_route FOR UPDATE, derives the entry status from
+it, and records the ROUTE action with that status. The route is set at submission and never
+re-derived, so a role granted later cannot re-route an in-flight request.
+
+## Pending-approval queues
+
+`sql
+WHERE (status = 'PENDING_MANAGER_APPROVAL' AND current_manager_employee_id = :actor)
+   OR (status = 'PENDING_HR_APPROVAL' AND :isHr
+       AND (current_hr_employee_id = :actor OR current_hrvp_employee_id = :actor))
+   OR (status = 'PENDING_CRO_APPROVAL' AND :isCro)
+`
+
+The HR clause is the delta: v1.1 returned every request awaiting HR to every HR user. The actor's own
+request is still filtered out, so an approver never sees their own transfer in their queue.
+
+Supported by the new 	ransfer_requests_hr_idx and (approval_route, status) indexes alongside the
+existing manager and status indexes.
+
+## Approval history exposure
+
+v1.1 required the history to be retained but did not say who could read it. listHistory now returns
+it on API01 to authorised approvers, with the actor's name resolved and internal ids absent. Gate 1
+decision 13 is unchanged: it is not exposed through the employee-facing journey.
+
+## Schema delta
+
+| Object | Change |
+|---|---|
+| employee_transfer_requests.status | PENDING_CRO_APPROVAL added to the check constraint |
+| employee_transfer_requests.approval_route | New, constrained to the three routes |
+| employee_transfer_requests.current_hr_employee_id, current_hrvp_employee_id | New approver snapshot |
+| 	ransfer_approval_actions.stage | CRO_APPROVAL added |
+| 	ransfer_approval_actions.actor_role | HRVP, CRO added |
+| pproval_actions_one_decision_per_stage | Unchanged, and now covers the escalated stage too |
+
+## Failure handling delta
+
+| Condition | Response |
+|---|---|
+| Actor is the subject | 403 SELF_APPROVAL_FORBIDDEN |
+| Actor reports to the subject | 403 CIRCULAR_APPROVAL_FORBIDDEN |
+| HR user who is not the employee's HR or department HRVP | 403 FORBIDDEN |
+| Manager, HR or HRVP at the escalated stage | 403 FORBIDDEN |
+| A transition belonging to another route | 409 INVALID_STATE_TRANSITION |
+
+Distinct codes make a refusal diagnosable; the message stays identical to every other authorisation
+refusal and discloses nothing about the request.
+
+## Testing delta
+
+RED-first coverage for: route classification including HR+MANAGER precedence; each route's stage
+sequence; cross-route transitions being refused; the HR-scope narrowing; the HRVP acting at the HR
+stage; circular-approval refusal; both escalated routes walked end to end; non-authorities refused at
+the escalated stage; the CRO_APPROVAL history record; and the history returned to an authorised
+approver.

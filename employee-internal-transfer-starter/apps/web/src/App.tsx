@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { EmployeeImportPage } from './features/employee-import/EmployeeImportPage';
+import { EmployeeDetailsPage } from './features/employee-directory/EmployeeDetailsPage';
 import { TransferRequestPage } from './features/transfer-request/TransferRequestPage';
 import { ApprovalPage } from './features/transfer-approval/ApprovalPage';
 import { TransferStatusPage } from './features/transfer-status/TransferStatusPage';
@@ -62,6 +63,7 @@ export function App() {
       {view === 'confirmation' && completedRequestId && (
         <TransferConfirmationPage requestId={completedRequestId} />
       )}
+      {view === 'people' && <EmployeeDetailsPage />}
       {view === 'import' && <EmployeeImportPage />}
       {navigation.length === 0 && (
         <Card>

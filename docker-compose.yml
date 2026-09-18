@@ -7,11 +7,16 @@
 #
 # This is a DEMO stack. The API runs with portal session authentication enabled so the journey can
 # be walked without the hosting portal's identity provider, and the database is seeded with the local
-# demo employees from migrations 007 and 009. See the notes under the `api` service before reusing
+# demo organisation from migrations 007, 009 and 012. See the notes under the `api` service before reusing
 # any of this outside a local machine.
 #
 # Sign in at http://localhost:8080 as any seeded portal user. Only the Super Administrator
 # (Priya Nair) can import employee data; see .ai-context/adr/ADR-0001-portal-session-authentication.md.
+#
+# The seeded organisation covers every approval route: sign in as local-rnd-employee (Pramit Pal) for a
+# regular employee transfer, local-rnd-manager (Aditya Saha) for a manager transfer, or local-rnd-hr
+# (Ankita Dutta) for an HR transfer. local-cro (Rohan Bhattacharya) approves the escalated routes and
+# can read any employee without being able to change anything. See the README for the full list.
 
 name: employee-internal-transfer
 
@@ -46,14 +51,39 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: employee_transfer
+      # Set to "true" to skip the demo *organisation* fixtures (007 and 012), leaving an empty
+      # organisation that the 500-record sample workbook can be imported into.
+      #
+      # Why a toggle rather than always applying them: the demo fixtures and the sample workbook
+      # describe two different organisations, and both claim an HR and HRVP for the departments they
+      # occupy. Loading both makes the import fail with HR_ASSIGNMENT_CONFLICT, which is the
+      # validation working correctly — two contradictory statements about one department's HR.
+      #
+      # Migration 009 is applied either way: BRD AS-015 assumes a Super Administrator exists before
+      # employee master data is imported, and without one nobody could perform the import.
+      SKIP_DEMO_ORGANISATION: "${SKIP_DEMO_ORGANISATION:-false}"
     volumes:
       - ./employee-internal-transfer-starter/apps/api/migrations:/migrations:ro
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -e
+        SKIP=""
+        if [ "$$SKIP_DEMO_ORGANISATION" = "true" ]; then
+          SKIP="007_local_demo_fixtures.sql 012_local_demo_organisation.sql"
+          echo "skipping the demo organisation fixtures"
+        fi
         for file in /migrations/*.sql; do
-          echo "applying $$(basename $$file)"
+          base=$$(basename $$file)
+          skip=no
+          for s in $$SKIP; do
+            if [ "$$s" = "$$base" ]; then skip=yes; fi
+          done
+          if [ "$$skip" = yes ]; then
+            echo "skipping $$base"
+            continue
+          fi
+          echo "applying $$base"
           psql -h postgres -U employee_transfer -d employee_transfer -v ON_ERROR_STOP=1 -f "$$file"
         done
         echo "all migrations applied"

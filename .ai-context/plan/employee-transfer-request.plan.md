@@ -867,3 +867,99 @@ to start processing the request without reconstructing the original submission f
 18. Generate `employee-transfer-request.tasks.md`.
 
 ---
+
+---
+
+# Revision R2 — Same-Assignment Prevention and Approval Routing (2026-09-18)
+
+Derived from .ai-context/specs/employee-transfer-request.spec.md v1.2.
+
+## What changed
+
+1. A request whose proposed location, department **and** role all match the employee's current
+   assignment is refused (BR8).
+2. The approval route is derived from the transferring employee's own roles and recorded on the
+   request, together with a snapshot of the approvers that route will ask (BR9, BR10).
+
+Request creation is otherwise unchanged: identity from the session, Zod validation of the payload,
+reference revalidation at submission, the one-active-request rule, and the atomic insert.
+
+## Same-assignment prevention — three layers
+
+`	ext
+form            submit disabled, with an explanation      convenience
+service         400 UNCHANGED_ASSIGNMENT                  the control
+database        transfer_request_assignment_must_change    the invariant
+`
+
+The database constraint is not redundant. The rule is a data-integrity invariant, not only an input
+rule: a future importer, migration or fix script must not be able to create a transfer that changes
+nothing. It is added NOT VALID so an existing demo row is not rewritten, while every new and
+updated row is checked (ADR-0003 D5).
+
+GET /options gained currentAssignment so the form can apply the rule before submission. It
+exposes only the employee's own assignment, so it carries no authorisation weight.
+
+### Where the check sits in the service
+
+Immediately after payload parsing, before any reference lookup. It is a comparison against data the
+service already holds, so it costs nothing, and refusing early keeps an invalid request from
+touching persistence at all. Tests assert that neither the reference lookup nor the active-request
+lookup is reached.
+
+## Approval routing
+
+`	ext
+employee roles (from employee_org_assignments + employee_roles)
+        │
+        ▼
+routeForSubjectRoles()          HR or HRVP → HR_TRANSFER
+        │                       MANAGER    → MANAGER_TRANSFER
+        │                       otherwise  → STANDARD
+        ▼
+assertApproversAvailable()      refuse 409 APPROVER_UNAVAILABLE if the route
+        │                       has no reachable approver
+        ▼
+createRequest(employee, input, route)
+        writes approval_route, current_manager_employee_id,
+        current_hr_employee_id, current_hrvp_employee_id
+`
+
+The route function lives in 	ransfer-approval and is imported here, so the classification and the
+stage table it feeds are declared together and cannot disagree.
+
+### Why the approvers are snapshotted
+
+The department HR mapping is mutable by design. Without the snapshot, re-mapping a department's HR
+would move every in-flight request to a different approver, and the approval history would no longer
+explain why a particular person was asked. Same reasoning as the existing organisational snapshot.
+
+### Why availability is checked at submission
+
+A request accepted onto a route with no reachable approver would consume the employee's single
+active-request slot and stall invisibly. The check costs one query — and only for the escalated
+routes, since manager and HR availability are already in the employee context.
+
+An employee who is their own department's Assigned HR does not count as a reachable HR approver for
+their own transfer, because an employee never approves their own request; the HRVP is then the
+reachable approver.
+
+## Repository delta
+
+indEmployeeByPortalUserId now reads employee_org_assignments and aggregates the employee's
+roles in the same query, so the complete organisational context — including Assigned HR and HRVP —
+costs one round trip rather than three.
+
+## Failure handling delta
+
+| Condition | Response |
+|---|---|
+| All three dimensions unchanged | 400 UNCHANGED_ASSIGNMENT, naming all three fields |
+| Route has no reachable approver | 409 APPROVER_UNAVAILABLE, naming what is missing and nothing more |
+
+## Testing delta
+
+RED-first coverage for: the unchanged-assignment refusal and each single-dimension acceptance; the
+refusal preceding persistence; route classification for each role combination including HR+MANAGER;
+approver-availability refusals; the HRVP fallback; and the form behaviour, including the case where
+currentAssignment is absent and the server's refusal is what the employee sees.

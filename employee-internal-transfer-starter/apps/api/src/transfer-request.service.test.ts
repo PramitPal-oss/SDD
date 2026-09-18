@@ -10,7 +10,17 @@ const employee: EmployeeContext = {
   departmentId: 'dept-current',
   locationId: 'loc-current',
   jobPositionId: 'role-current',
-  managerEmployeeId: 'mgr-1'
+  managerEmployeeId: 'mgr-1',
+  hrEmployeeId: 'hr-1',
+  hrvpEmployeeId: 'vp-1',
+  roles: ['EMPLOYEE'],
+  employeeName: 'Pramit Pal',
+  departmentName: 'Research & Development',
+  locationName: 'Kolkata',
+  jobPositionName: 'Software Engineer',
+  managerName: 'Aditya Saha',
+  hrName: 'Ankita Dutta',
+  hrvpName: 'Sanjana Ghosh'
 };
 
 const input = {
@@ -32,14 +42,20 @@ function buildRepository(overrides: Partial<TransferRequestRepository> = {}): Tr
     }),
     findInvalidReferences: jest.fn<TransferRequestRepository['findInvalidReferences']>().mockResolvedValue([]),
     findActiveRequest: jest.fn<TransferRequestRepository['findActiveRequest']>().mockResolvedValue(null),
+    organisationAuthorityExists: jest.fn<TransferRequestRepository['organisationAuthorityExists']>()
+      .mockResolvedValue(true),
     createRequest: jest.fn<TransferRequestRepository['createRequest']>().mockResolvedValue({
       requestId: 'TRF-000001',
       status: 'SUBMITTED',
+      approvalRoute: 'STANDARD',
       submittedAt: '2026-09-16T11:00:00.000Z'
     }),
     ...overrides
   } as TransferRequestRepository;
 }
+
+const employeeArgument = (repository: TransferRequestRepository): EmployeeContext =>
+  (repository.createRequest as jest.Mock).mock.calls[0][0] as EmployeeContext;
 
 describe('employee-transfer-request.T02/T03 employee context and options', () => {
   it('UT01 — resolves the authenticated employee before allowing creation', async () => {
@@ -76,6 +92,26 @@ describe('employee-transfer-request.T02/T03 employee context and options', () =>
     expect(options.locations).toHaveLength(1);
     expect(options.jobPositions).toHaveLength(1);
   });
+
+  // UT14 — the form needs the current assignment to refuse an unchanged selection before submitting.
+  it('returns the employee current assignment alongside the options', async () => {
+    const service = new TransferRequestService({ repository: buildRepository() });
+    const options = await service.getOptions('portal-user-1');
+    expect(options.currentAssignment).toEqual({
+      departmentId: 'dept-current',
+      locationId: 'loc-current',
+      jobPositionId: 'role-current',
+      employeeId: 'E001',
+      employeeName: 'Pramit Pal',
+      departmentName: 'Research & Development',
+      locationName: 'Kolkata',
+      jobPositionName: 'Software Engineer',
+      reportingManagerName: 'Aditya Saha',
+      assignedHrName: 'Ankita Dutta',
+      assignedHrvpName: 'Sanjana Ghosh',
+      employmentStatus: 'ACTIVE'
+    });
+  });
 });
 
 describe('employee-transfer-request.T06/T07/T08 submission rules', () => {
@@ -106,8 +142,7 @@ describe('employee-transfer-request.T06/T07/T08 submission rules', () => {
     const repository = buildRepository();
     const service = new TransferRequestService({ repository });
     await service.submit('portal-user-1', { ...input, employeeId: 'someone-else' });
-    const [contextArgument] = (repository.createRequest as jest.Mock).mock.calls[0] as [EmployeeContext];
-    expect(contextArgument.id).toBe('emp-1');
+    expect(employeeArgument(repository).id).toBe('emp-1');
   });
 
   it('UT10/UT11 — creates exactly one request in SUBMITTED status', async () => {
@@ -122,12 +157,13 @@ describe('employee-transfer-request.T06/T07/T08 submission rules', () => {
     const repository = buildRepository();
     const service = new TransferRequestService({ repository });
     await service.submit('portal-user-1', input);
-    const [contextArgument] = (repository.createRequest as jest.Mock).mock.calls[0] as [EmployeeContext];
-    expect(contextArgument).toMatchObject({
+    expect(employeeArgument(repository)).toMatchObject({
       departmentId: 'dept-current',
       locationId: 'loc-current',
       jobPositionId: 'role-current',
-      managerEmployeeId: 'mgr-1'
+      managerEmployeeId: 'mgr-1',
+      hrEmployeeId: 'hr-1',
+      hrvpEmployeeId: 'vp-1'
     });
   });
 
@@ -146,5 +182,131 @@ describe('employee-transfer-request.T06/T07/T08 submission rules', () => {
     await expect(service.submit('portal-user-1', { ...input, effectiveDate: '2000-01-01' }))
       .rejects.toBeInstanceOf(TransferRequestError);
     expect(repository.createRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('employee-transfer-request.T09 same-assignment prevention', () => {
+  const unchanged = {
+    ...input,
+    proposedDepartmentId: 'dept-current',
+    proposedLocationId: 'loc-current',
+    proposedJobPositionId: 'role-current'
+  };
+
+  // UT15 — a request for the assignment the employee already holds is not a transfer.
+  it('refuses a request whose location, department and role all match the current assignment', async () => {
+    const repository = buildRepository();
+    const service = new TransferRequestService({ repository });
+    await expect(service.submit('portal-user-1', unchanged)).rejects.toMatchObject({
+      status: 400,
+      code: 'UNCHANGED_ASSIGNMENT'
+    });
+    expect(repository.createRequest).not.toHaveBeenCalled();
+  });
+
+  it('names every field the employee must change', async () => {
+    const service = new TransferRequestService({ repository: buildRepository() });
+    await expect(service.submit('portal-user-1', unchanged)).rejects.toMatchObject({
+      fieldErrors: expect.arrayContaining([
+        expect.objectContaining({ field: 'proposedDepartmentId' }),
+        expect.objectContaining({ field: 'proposedLocationId' }),
+        expect.objectContaining({ field: 'proposedJobPositionId' })
+      ])
+    });
+  });
+
+  // UT16 — changing any single dimension remains a valid transfer (Gate 1 decisions 4 and 5).
+  it.each([
+    ['location', { ...unchanged, proposedLocationId: 'loc-new' }],
+    ['department', { ...unchanged, proposedDepartmentId: 'dept-new' }],
+    ['role', { ...unchanged, proposedJobPositionId: 'role-new' }]
+  ])('accepts a request that changes only the %s', async (_dimension, payload) => {
+    const repository = buildRepository();
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', payload))
+      .resolves.toMatchObject({ requestId: 'TRF-000001' });
+    expect(repository.createRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses the unchanged assignment before consulting persistence', async () => {
+    const repository = buildRepository();
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', unchanged)).rejects.toThrow();
+    expect(repository.findInvalidReferences).not.toHaveBeenCalled();
+    expect(repository.findActiveRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('employee-transfer-request.T10 approval route selection', () => {
+  // UT17 — the approval chain is fixed at submission from the employee's own roles.
+  it.each([
+    [['EMPLOYEE'], 'STANDARD'],
+    [['EMPLOYEE', 'MANAGER'], 'MANAGER_TRANSFER'],
+    [['EMPLOYEE', 'HR'], 'HR_TRANSFER'],
+    [['EMPLOYEE', 'HRVP'], 'HR_TRANSFER']
+  ])('records the %j employee on the %s route', async (roles, route) => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, roles: roles as string[] })
+    });
+    await new TransferRequestService({ repository }).submit('portal-user-1', input);
+    expect((repository.createRequest as jest.Mock).mock.calls[0][2]).toBe(route);
+  });
+
+  // UT18 — a request whose chain has no reachable approver is refused rather than left stalled.
+  it('refuses a standard transfer when the employee has no reporting manager', async () => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, managerEmployeeId: null })
+    });
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', input))
+      .rejects.toMatchObject({ status: 409, code: 'APPROVER_UNAVAILABLE' });
+    expect(repository.createRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses a standard transfer when no HR is mapped to the employee', async () => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, hrEmployeeId: null, hrvpEmployeeId: null })
+    });
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', input))
+      .rejects.toMatchObject({ status: 409, code: 'APPROVER_UNAVAILABLE' });
+  });
+
+  it('falls back to the HRVP when the employee is their own department HR', async () => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, hrEmployeeId: 'emp-1' })
+    });
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', input))
+      .resolves.toMatchObject({ requestId: 'TRF-000001' });
+  });
+
+  it('refuses an escalated route when no organisation-level authority exists', async () => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, roles: ['EMPLOYEE', 'MANAGER'] }),
+      organisationAuthorityExists: jest.fn<TransferRequestRepository['organisationAuthorityExists']>()
+        .mockResolvedValue(false)
+    });
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', input))
+      .rejects.toMatchObject({ status: 409, code: 'APPROVER_UNAVAILABLE' });
+    expect(repository.createRequest).not.toHaveBeenCalled();
+  });
+
+  it('does not require a reporting manager for a manager transfer', async () => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, roles: ['EMPLOYEE', 'MANAGER'], managerEmployeeId: null })
+    });
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', input))
+      .resolves.toMatchObject({ requestId: 'TRF-000001' });
+  });
+
+  it('does not require an assigned HR for an HR transfer', async () => {
+    const repository = buildRepository({
+      findEmployeeByPortalUserId: jest.fn<TransferRequestRepository['findEmployeeByPortalUserId']>()
+        .mockResolvedValue({ ...employee, roles: ['EMPLOYEE', 'HR'], hrEmployeeId: null, hrvpEmployeeId: null })
+    });
+    await expect(new TransferRequestService({ repository }).submit('portal-user-1', input))
+      .resolves.toMatchObject({ requestId: 'TRF-000001' });
   });
 });

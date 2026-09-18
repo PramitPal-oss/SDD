@@ -2,6 +2,20 @@
 
 ## BRD-001: Employee Internal Transfer Digital Journey
 
+## Revision History
+
+| Revision | Date | Change |
+|---|---|---|
+| R1 | 2026-08-27 | Initial Internal Transfer journey, employee data import, portal sign-in. |
+| **R2** | **2026-09-18** | **Employee organisational mapping (Location, Department, Role, Reporting Manager, Assigned HR/HRVP); department → HR mapping; organisation-level authority (CRO); role-dependent approval routes for Manager and HR transfers; same-assignment transfer prevention; relationship-based employee data access. See §17.** |
+
+Revision R2 changes previously specified behaviour in two places. Both conflicts, and the proposed
+resolution for each, are recorded in §17 and in
+`adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`. Where R2 needed a decision the
+business has not made — most importantly the identity of the organisation-level approver — that
+decision is labelled a **proposed design decision** and is listed in §17.3, not presented as an
+existing business requirement.
+
 ---
 
 ## 1. Document Purpose
@@ -139,7 +153,37 @@ Responsible for:
 
 This stakeholder does not participate in the Internal Transfer approval journey.
 
-### 6.9 Portal Access Roles
+### 6.9 HR Vice President — R2
+
+The HR Vice President is the HR escalation point for a department.
+
+Responsible for:
+
+- oversight of the employees within the departments they cover;
+- acting as the approving HR stakeholder where the department's assigned HR cannot act, for example
+  because that HR user is the subject of the transfer or reports to the employee being transferred.
+
+An HR Vice President is themselves an employee with a location, a department and a reporting
+manager.
+
+### 6.10 Organisation-Level Authority — R2
+
+An organisation-level authority participates in escalated approvals — those raised by a Manager or
+by an HR user, where the standard stakeholders cannot provide an impartial decision.
+
+Responsible for:
+
+- reviewing and approving or rejecting escalated Internal Transfer Requests;
+- organisation-wide oversight of employee organisational information for that purpose.
+
+This stakeholder has organisation-wide **visibility** for the purpose of escalated approvals. That
+visibility does not carry authority to change employee data, to import employee master data, or to
+perform downstream fulfilment activities.
+
+The specific organisation-level role used by the solution is a **proposed design decision**
+(§17.3, PDD-001) because the business has not named this approver.
+
+### 6.11 Portal Access Roles
 
 Users participating in the Internal Transfer journey shall have access according to their organisational role.
 
@@ -182,7 +226,33 @@ The Super Administrator can:
 
 The Super Administrator does not initiate, confirm, validate or approve Internal Transfer Requests.
 
+#### HR Vice President — R2
+
+The HR Vice President can:
+
+- view the employee information of the departments they cover;
+- act as the approving HR stakeholder for a request where the department's assigned HR cannot act.
+
+#### Organisation-Level Authority — R2
+
+The organisation-level authority can:
+
+- view employee organisational information across the organisation;
+- view Internal Transfer Requests across the organisation;
+- approve or reject an escalated Internal Transfer Request.
+
+The organisation-level authority cannot:
+
+- change employee organisational information;
+- import employee master data;
+- perform or record downstream fulfilment activities;
+- initiate an Internal Transfer Request through this journey (§17.3, PDD-011).
+
 A user shall only perform actions permitted by their assigned organisational role.
+
+Holding an organisational role is not by itself sufficient to reach a particular employee's
+information. Access additionally requires an organisational relationship to that employee
+(BR-034, BUS-RULE-030).
 
 ---
 
@@ -493,6 +563,155 @@ The Internal Transfer journey shall be presented through a single consistent, ac
 
 ---
 
+### BR-029 — Employee Organisational Mapping — R2
+
+Every employee shall have a clearly defined organisational mapping.
+
+Each employee shall be associated with:
+
+- a Location;
+- a Department / Business Unit;
+- a Role / Designation;
+- a Reporting Manager;
+- an Assigned HR, and where the department has one, an Assigned HR Vice President.
+
+A Reporting Manager may be absent only where the employee legitimately has no reporting manager
+according to organisational data — the top of the organisation.
+
+Example:
+
+| Employee information | Value |
+| --- | --- |
+| Employee | Pramit |
+| Current Location | Kolkata |
+| Current Department | R&D |
+| Role | Software Engineer |
+| Current Manager | Aditya Saha |
+| Assigned HR | Ankita |
+
+---
+
+### BR-030 — Visible Employee Details — R2
+
+The employee organisational mapping described in BR-029 shall be visible in the Employee Details
+interface wherever applicable, to users authorised to see that employee's information (BR-034).
+
+"Wherever applicable" includes, at minimum:
+
+- the Employee Details interface itself, for the signed-in user and for any employee they are
+  authorised to see;
+- the Internal Transfer Request form, where the employee shall see their own current Location,
+  Department, Role / Designation, Reporting Manager and Assigned HR / HRVP before selecting the
+  proposed assignment — this is the information they are choosing to change **from**;
+- the approval interface, where an approver shall see the organisational mapping of the employee
+  whose transfer they are deciding.
+
+---
+
+### BR-031 — Department and HR Mapping — R2
+
+Every department shall have at least one HR assigned.
+
+An HR user shall themselves have a Location, a Department and a Reporting Manager.
+
+Employees shall be mapped to the appropriate HR / HR Vice President through the organisational
+structure recorded in the system, rather than through employee-by-employee duplication of the same
+information.
+
+Where a department operates across several locations, an HR may be assigned to a specific location
+of that department, or to the department as a whole.
+
+---
+
+### BR-032 — Same-Assignment Transfer Prevention — R2
+
+An employee shall not be able to request an Internal Transfer to the organisational assignment they
+already hold.
+
+A request shall be refused where the proposed Location, Department and Role / Designation are all
+unchanged from the employee's current assignment.
+
+A request that changes any one of Location, Department or Role / Designation remains a valid
+Internal Transfer Request.
+
+---
+
+### BR-033 — Role-Dependent Approval Routes — R2
+
+The Internal Transfer approval route shall depend on the organisational role of the employee being
+transferred.
+
+| The employee being transferred | Approval route |
+| --- | --- |
+| A regular employee | Reporting Manager confirmation, then Assigned HR validation (BR-010, BR-011 unchanged) |
+| A Manager | Assigned HR validation, then organisation-level approval |
+| An HR user | Reporting Manager confirmation, then organisation-level approval |
+
+No route shall introduce an approval level beyond the two stages shown. The Manager and HR routes
+replace one standard stage with the escalated approval rather than adding to it.
+
+An employee shall never approve their own Internal Transfer Request.
+
+An approval relationship shall not be circular: a stakeholder who reports to the employee being
+transferred shall not approve that employee's transfer.
+
+The identity of the organisation-level approver is a **proposed design decision** (§17.3,
+PDD-001 to PDD-003).
+
+---
+
+### BR-034 — Employee Information Access — R2
+
+Access to an employee's organisational and Internal Transfer information shall be determined by that
+employee's organisational relationships, and not by the fact that a user holds a portal account or
+an organisational role.
+
+For a given employee, the following users shall be able to access that employee's protected
+information:
+
+- the employee themselves, where self-service access applies;
+- that employee's Reporting Manager;
+- that employee's Assigned HR;
+- the HR Vice President of that employee's department;
+- an authorised organisation-level authority.
+
+Other Managers, other HR users, other employees and unrelated users shall not be able to access that
+employee's protected information.
+
+These rules shall be enforced by the application's interfaces to employee data, independently of
+what any screen displays.
+
+---
+
+### BR-035 — Organisation-Level Visibility Without Write Authority — R2
+
+Where a role is granted organisation-wide visibility of employee information because it participates
+in escalated approvals, that visibility shall not by itself grant authority to change employee data,
+to import employee master data, or to perform downstream fulfilment activities.
+
+---
+
+### BR-036 — Employee Import Organisational Information — R2
+
+The employee import shall carry, for every imported employee, sufficient information to establish:
+
+- the Employee;
+- the Location;
+- the Department / Business Unit;
+- the Role / Designation;
+- the Reporting Manager;
+- the Assigned HR, and the Assigned HR Vice President where the department has one;
+- the Portal User Identifier the employee signs in as (BRD §11.1).
+
+The import shall validate these organisational references and the relationships between them, and
+shall reject a workbook that describes an inconsistent organisation.
+
+An imported employee shall be able to sign in to the portal. An import that establishes an employee
+without a portal identity would produce an employee record that no user can act as, which defeats
+the purpose of loading the employee master data.
+
+---
+
 ## 9. Business Status Model
 
 For the purpose of this assessment, the Internal Transfer Request will follow the positive lifecycle below.
@@ -502,9 +721,13 @@ Draft
   ↓
 Submitted
   ↓
-Pending Manager Confirmation
-  ↓
-Pending HR Validation
+┌─────────────────────────── the two stages of the applicable route (BR-033) ──┐
+│  Regular employee   Pending Manager Confirmation → Pending HR Validation     │
+│  Manager            Pending HR Validation → Pending Organisation-Level       │
+│                                             Approval                         │
+│  HR user            Pending Manager Confirmation → Pending Organisation-     │
+│                                                    Level Approval            │
+└──────────────────────────────────────────────────────────────────────────────┘
   ↓
 Approved
   ↓
@@ -527,11 +750,25 @@ The request is awaiting confirmation from the employee's current manager.
 
 ### Pending HR Validation
 
-Manager confirmation has been completed and the request is awaiting HR validation.
+The request is awaiting validation by the employee's Assigned HR, or by the HR Vice President of
+that employee's department.
+
+For a regular employee this follows manager confirmation. For a Manager transfer it is the first
+stage of the route (BR-033).
+
+### Pending Organisation-Level Approval — R2
+
+The request is awaiting approval by an organisation-level authority.
+
+This state occurs only on the Manager and HR transfer routes, and only as the second stage of those
+routes.
 
 ### Approved
 
-HR has successfully validated and approved the Internal Transfer.
+Every approval stage of the applicable route has completed successfully.
+
+For a regular employee that means manager confirmation and HR validation. For a Manager or HR
+transfer it means the escalated route completed.
 
 ### Fulfilment In Progress
 
@@ -579,11 +816,18 @@ Each submitted request must receive a unique request reference.
 
 ### BUS-RULE-009
 
-Manager confirmation must be completed before HR validation begins.
+On the standard employee route, manager confirmation must be completed before HR validation begins.
+
+Scoped to the standard route by R2: the Manager transfer route has no manager-confirmation stage
+(BR-033, §17.2 CR-003).
 
 ### BUS-RULE-010
 
-HR validation must be completed before downstream fulfilment begins.
+Every approval stage of the applicable route must be completed before downstream fulfilment begins.
+
+Restated by R2: what was "HR validation must be completed" now names the applicable route, because
+the HR transfer route has no HR-validation stage (BR-033, §17.2 CR-004). Downstream fulfilment still
+begins only after the whole approval route has completed.
 
 ### BUS-RULE-011
 
@@ -621,13 +865,20 @@ Users shall only be able to perform Internal Transfer actions permitted by their
 
 An employee shall only be able to view their own Internal Transfer Requests.
 
+Unchanged by R2. This rule constrains what an **employee** may view. The stakeholders who may view a
+given employee's transfer information are stated by BUS-RULE-030 (§17.2 CR-008).
+
 ### BUS-RULE-020
 
 A Manager shall only be able to action Internal Transfer Requests assigned to them.
 
 ### BUS-RULE-021
 
-HR users shall be able to action Internal Transfer Requests that have completed Manager Confirmation and are awaiting HR validation.
+An HR user shall be able to action an Internal Transfer Request awaiting HR validation only where
+that HR user is the Assigned HR of the employee being transferred, or the HR Vice President of that
+employee's department.
+
+Narrowed by R2 from "any HR user" (§17.2 CR-002).
 
 ### BUS-RULE-022
 
@@ -649,6 +900,50 @@ Only a user holding the Super Administrator role may import employee master data
 
 A session shall end when the user signs out or when the session expires, and an ended session shall grant no further access.
 
+### BUS-RULE-027 — R2
+
+An Internal Transfer Request must change at least one of Location, Department / Business Unit or
+Role / Designation. A request in which all three are unchanged must be refused.
+
+### BUS-RULE-028 — R2
+
+Every employee must have a Location, a Department, a Role / Designation and an Assigned HR.
+
+Every employee must have a Reporting Manager, except where the employee legitimately has none
+because they are at the top of the organisation.
+
+### BUS-RULE-029 — R2
+
+Every department must have at least one HR assigned, and every HR user must themselves have a
+Location, a Department and a Reporting Manager.
+
+### BUS-RULE-030 — R2
+
+An employee's protected organisational and Internal Transfer information may be accessed only by:
+
+- that employee;
+- that employee's Reporting Manager;
+- that employee's Assigned HR;
+- the HR Vice President of that employee's department;
+- an authorised organisation-level authority.
+
+No other user may access it, whatever organisational role they hold.
+
+### BUS-RULE-031 — R2
+
+The approval route of an Internal Transfer Request is determined by the organisational role of the
+employee being transferred, and is fixed when the request is submitted.
+
+### BUS-RULE-032 — R2
+
+A stakeholder must not approve an Internal Transfer Request raised by an employee to whom that
+stakeholder reports, directly or indirectly.
+
+### BUS-RULE-033 — R2
+
+Organisation-wide visibility of employee information must not by itself grant authority to change
+employee information.
+
 ---
 
 ## 11. Data Requirements
@@ -665,10 +960,26 @@ The Internal Transfer journey depends on existing employee master information.
 | Current Department / Business Unit | Yes      |
 | Current Location                   | Yes      |
 | Current Role / Job Position        | Yes      |
-| Current Manager                    | Yes      |
+| Current Manager                    | Yes, except at the top of the organisation |
 | Employment Status                  | Yes      |
 | Organisational Access Role         | Yes      |
 | Portal User Identifier             | Yes      |
+| Assigned HR — R2                   | Yes      |
+| Assigned HR Vice President — R2    | Where the department has one |
+
+The Assigned HR and Assigned HR Vice President are held as a mapping from Department — and, where
+applicable, Location — to the HR user, rather than as information duplicated against every
+employee (BR-031). An employee's Assigned HR is therefore derived from the department and location
+the employee occupies.
+
+### 11.1a Department HR Mapping — R2
+
+| Data | Required |
+| --- | --- |
+| Department / Business Unit | Yes |
+| Location | Where the mapping applies to a single location rather than the whole department |
+| Assignment Type (HR or HR Vice President) | Yes |
+| HR Employee | Yes |
 
 ### 11.2 Internal Transfer Request Information
 
@@ -688,9 +999,17 @@ Each Internal Transfer Request shall contain the following business information.
 | Transfer Reason                     | No               |
 | Current Status                      | Yes              |
 | Current Manager                     | Yes              |
+| Assigned HR at Submission — R2      | Yes              |
+| Assigned HRVP at Submission — R2    | Where the department has one |
+| Approval Route — R2                 | System Determined |
 | Created Date                        | Yes              |
 | Submitted Date                      | Yes              |
 | Completion Date                     | On Completion    |
+
+The Assigned HR, Assigned HRVP and Approval Route are recorded against the request when it is
+submitted, for the same reason the current organisational information is: a later change to the
+organisational structure must not change who was asked to approve an already-submitted request, nor
+what the approval history means.
 
 ---
 
@@ -840,6 +1159,26 @@ Credential verification against the organisation's enterprise identity provider 
 
 At least one Super Administrator user exists before employee master data is imported, so that the first import can be performed.
 
+### AS-016 — R2
+
+The organisational structure — departments, locations, roles, reporting lines and the department
+HR mapping — is owned by the organisation and arrives through employee master data. The Internal
+Transfer journey consumes it and does not administer it.
+
+### AS-017 — R2
+
+At least one user holding the organisation-level authority role exists before a Manager or HR
+transfer is raised, so that the escalated route has a reachable approver.
+
+Where no such approver exists, the request is refused at submission rather than accepted and left
+awaiting an approver who does not exist.
+
+### AS-018 — R2
+
+An HR user's own Assigned HR may be themselves, where they are the HR mapped to their own department
+and location. In that case the HR Vice President of the department is the eligible approver, because
+an employee never approves their own transfer.
+
 ---
 
 ## 15. Out of Scope
@@ -896,6 +1235,86 @@ The Employee Internal Transfer Digital Journey will be considered successful whe
 11. the employee can view the stakeholder activity currently pending;
 12. users can perform actions according to their organisational roles;
 13. the employee receives confirmation once the Internal Transfer is completed;
-14. only a Super Administrator can import employee master data.
+14. only a Super Administrator can import employee master data;
+15. every employee has a complete organisational mapping — Location, Department, Role / Designation,
+    Reporting Manager and Assigned HR / HRVP — and it is visible in Employee Details to authorised
+    users (R2);
+16. every department has at least one HR assigned, and each HR user is themselves mapped into the
+    organisation (R2);
+17. an employee cannot request a transfer to the assignment they already hold (R2);
+18. a Manager transfer and an HR transfer follow their escalated approval routes, with no
+    self-approval and no circular approval relationship (R2);
+19. an employee's protected information is reachable only by that employee, their Reporting Manager,
+    their Assigned HR, their department's HR Vice President and an authorised organisation-level
+    authority — enforced by the application interfaces to employee data, not by hiding screens (R2);
+20. the employee import establishes the complete organisational mapping and rejects an inconsistent
+    organisation (R2).
+
+---
+
+## 17. Revision R2 — Organisational Mapping, Escalated Approvals and Employee Data Access
+
+### 17.1 What R2 adds
+
+| Area | Requirement |
+|---|---|
+| Employee organisational mapping | BR-029, BR-030, BUS-RULE-028 |
+| Department and HR mapping | BR-031, BUS-RULE-029 |
+| Same-assignment prevention | BR-032, BUS-RULE-027 |
+| Role-dependent approval routes | BR-033, BUS-RULE-031, BUS-RULE-032 |
+| Organisation-level authority | §6.10, §6.11, BR-033, BR-035, BUS-RULE-033 |
+| Employee data access control | BR-034, BUS-RULE-030 |
+| Employee import organisational information | BR-036 |
+
+### 17.2 Conflicts with previously specified behaviour, and their resolution
+
+Recorded before the behaviour was changed. The full reasoning for each is in
+`adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`.
+
+| ID | Previously specified | Conflict | Resolution |
+|---|---|---|---|
+| CR-001 | `transfer-approval-workflow` Gate 1 decision 14: no additional approval levels for any transfer type. | R2 introduces an organisation-level approval for Manager and HR transfers. | Superseded for those two routes only. Each route still has exactly two approval stages, so no route gains a level; the escalation replaces a standard stage. The regular employee route is unchanged. |
+| CR-002 | `transfer-approval-workflow` Gate 1 decision 4 and BUS-RULE-021: any user holding the HR role may perform HR validation. | BR-033 requires the employee's *appropriate* HR, and BR-034 forbids access on the basis of holding a role alone. | Narrowed. Only the employee's Assigned HR, or their department's HR Vice President, may action the HR stage. HR remains a role rather than a named individual; the role is now scoped by the department and location mapping. |
+| CR-003 | BR-010: a submitted request is routed to the employee's current manager for confirmation. | A Manager transfer has no manager-confirmation stage. | BR-010 is scoped to the standard employee route. BR-033 records the Manager route. Regular employee behaviour is unchanged. |
+| CR-004 | BR-011: after manager confirmation the request is made available to HR for validation. | An HR transfer has no HR-validation stage. | BR-011 is scoped to the routes that have an HR stage. BR-033 records the HR route, where the second-stage judgement is made by the organisation-level authority. |
+| CR-005 | §11.1 employee master data listed a Current Manager but no HR relationship. | BR-029 requires an Assigned HR / HRVP. | Additive. §11.1 extended; nothing removed. |
+| CR-006 | §15 excludes organisation structure administration, and department, role and location creation. | A department → HR mapping is organisational structure. | No practical conflict. The mapping arrives through employee master data, exactly as departments, locations and roles already do. No organisation-structure administration screen is introduced and §15 is unchanged. |
+| CR-007 | `employee-transfer-request` Gate 1 decisions 4–6: same department with a different location or role is allowed, with no combination constraints. | BR-032 refuses a transfer to the same assignment. | Compatible, narrowed by one case. Changing any single dimension remains allowed; only the all-three-unchanged case is refused. |
+| CR-008 | BUS-RULE-019: an employee may view only their own Internal Transfer Requests. | BR-034 requires the Reporting Manager, Assigned HR and organisation-level authority to reach that employee's transfer information. | BUS-RULE-019 is unchanged and constrains employees. BUS-RULE-030 states the stakeholder set. Together they are the complete rule. |
+
+### 17.3 Proposed design decisions
+
+The assessment does not name the organisation-level approver for Manager and HR transfers. The
+following are therefore **proposals for business confirmation**, not existing business requirements.
+They are implemented so the journey is demonstrable, and each is labelled as a proposal wherever it
+appears.
+
+| ID | Proposal |
+|---|---|
+| PDD-001 | The organisation-level authority is a role named Chief Resourcing Officer (`CRO`). The role code is what the solution depends on; the label may be renamed by the business without a schema or code change. |
+| PDD-002 | A **Manager** transfer runs Assigned HR validation, then organisation-level approval. Manager confirmation is replaced by the escalation, not added to. |
+| PDD-003 | An **HR** transfer runs Reporting Manager confirmation, then organisation-level approval, exactly as the requirement states. |
+| PDD-004 | An employee holding both HR and Manager roles is routed as an HR transfer. |
+| PDD-005 | The HR stage may be actioned by the employee's Assigned HR or by their department's HR Vice President, so a disqualified Assigned HR has a defined alternative. |
+| PDD-006 | An approver who reports, directly or indirectly, to the employee being transferred is refused. |
+| PDD-007 | Employee data access is limited to the five relationships in BR-034. The **direct** Reporting Manager only; a skip-level manager receives no default access. |
+| PDD-008 | The organisation-level authority holds organisation-wide read and the escalated approval, and no write permission of any kind. |
+| PDD-009 | The Super Administrator role is excluded from employee-data read access and cannot be granted through the employee import. |
+| PDD-010 | A request whose approval route has no reachable approver is refused at submission rather than accepted and stalled. |
+| PDD-011 | The organisation-level authority's own Internal Transfer is out of scope for this revision. |
+
+### 17.4 Open business decisions
+
+Not decided, and deliberately not fabricated.
+
+| ID | Question |
+|---|---|
+| OD-001 | The topmost HR user reports to an organisation-level authority, so their HR transfer asks that authority at both stages. Must a second authority holder exist, or is one approver acting at two stages acceptable? |
+| OD-002 | Should a skip-level manager have read access to an employee's information? PDD-007 says no. |
+| OD-003 | Is there an SLA, reminder or escalation for the organisation-level approval stage? None is implemented. |
+| OD-004 | Who approves the organisation-level authority's own transfer? |
+| OD-005 | May a department have more than one HR for the same location, for example one per business unit inside the department? |
+| OD-007 | Should an imported employee's Portal User Identifier be supplied by the organisation, or derived by the portal from the corporate email when the column is left blank? The solution accepts a supplied value and derives one when blank; whether the organisation wishes to own that identifier explicitly is unconfirmed. |
+| OD-006 | Who may read the approval history of a **concluded** transfer request, and through what interface? The history is retained for every request, but the approver view is available only while an approval stage is open, so a concluded decision currently has no retrieval path. An audit read needs its own authorisation rule, because the people entitled to audit a decision are not necessarily the ones who were entitled to make it. |
 
 ---

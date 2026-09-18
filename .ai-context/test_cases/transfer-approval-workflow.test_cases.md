@@ -978,3 +978,186 @@ This test-case artefact is complete when:
 5. unresolved Gate 1 business decisions are not silently invented;
 6. `PENDING_HR_APPROVAL` remains the canonical HR-pending state unless the specification is formally revised;
 7. the resulting evidence can be used directly during Gate 2 review.
+
+---
+
+# Revision R2 — Role-Dependent Approval Routes (2026-09-18)
+
+Derived from 	ransfer-approval-workflow.spec.md v1.2.
+
+## Source status note — superseded
+
+The "Source Status Warning" at the head of this file recorded that the specification was Draft v1.0
+with open Gate 1 questions. Those were answered on 2026-09-16 (v1.1) and the escalated-route
+questions on 2026-09-18 (v1.2). The specification is **Approved v1.2**, and the decision-dependent
+scenarios below are no longer conditional.
+
+Two previously covered behaviours changed. Their old expectations are listed under **Revised
+expectations** so a reviewer can see what moved and why.
+
+## Canonical values — v1.2
+
+- PENDING_CRO_APPROVAL is the canonical escalated status; CRO_APPROVAL the canonical stage.
+- Acting roles are MANAGER, HR, HRVP, CRO, plus SYSTEM for routing.
+- Routes are STANDARD, MANAGER_TRANSFER, HR_TRANSFER.
+
+## Spec-derived cases
+
+| Test ID | Level | Maps to AC | API | Scenario | Expected |
+|---|---|---|---|---|---|
+| 	ransfer-approval-workflow.UT15 | Workflow | AC11 | — | Route classified from the subject's roles | EMPLOYEE→STANDARD; MANAGER→MANAGER_TRANSFER; HR or HRVP→HR_TRANSFER; HR+MANAGER→HR_TRANSFER |
+| 	ransfer-approval-workflow.UT16 | Workflow | AC11 | — | Manager transfer stages | Entry PENDING_HR_APPROVAL → PENDING_CRO_APPROVAL → APPROVED |
+| 	ransfer-approval-workflow.UT17 | Workflow | AC11 | — | HR transfer stages | Entry PENDING_MANAGER_APPROVAL → PENDING_CRO_APPROVAL → APPROVED |
+| 	ransfer-approval-workflow.UT18 | Security/API | AC12 | API02 | HR user who is neither the assigned HR nor the department HRVP | 403; state and history unchanged |
+| 	ransfer-approval-workflow.UT19 | API | AC12 | API02 | Department HRVP acts at the HR stage | Permitted; recorded with acting role HRVP |
+| 	ransfer-approval-workflow.UT20 | Security/API | AC13 | API02 | Approver reports to the employee being transferred | 403 CIRCULAR_APPROVAL_FORBIDDEN; nothing recorded |
+| 	ransfer-approval-workflow.UT21 | API | AC11, AC14 | API02 | Manager transfer walked through HR then the authority | PENDING_CRO_APPROVAL, then APPROVED |
+| 	ransfer-approval-workflow.UT22 | API | AC11, AC14 | API02 | HR transfer walked through the reporting manager | PENDING_CRO_APPROVAL with CRO pending |
+| 	ransfer-approval-workflow.UT23 | Security/API | AC14 | API02 | Manager, HR or HRVP attempts the escalated stage | 403; nothing recorded |
+| 	ransfer-approval-workflow.UT24 | Persistence/Audit | AC10, AC16 | API02 | Organisation-level decision recorded | Stage CRO_APPROVAL, actor role CRO, transition and comment retained |
+| 	ransfer-approval-workflow.UT25 | API | AC16 | API01 | Authorised approver opens a request | The approval history is returned |
+| 	ransfer-approval-workflow.UT26 | API | AC15 | API04 | Each approver retrieves their pending queue | Only requests they are the named approver for; never their own |
+
+## Route coverage
+
+## TC-ROUTE-01 — Every route has exactly two approval stages
+
+- **Maps to:** AC11
+- stagesForRoute returns two statuses for each of the three routes
+- **Rationale:** this is the design constraint that satisfies "no unnecessary approval levels" while
+  adding the escalation. A change that gives a route a third stage must fail here.
+
+## TC-ROUTE-02 — A transition valid on another route is refused
+
+- **Maps to:** AC11
+- MANAGER_TRANSFER cannot enter PENDING_MANAGER_APPROVAL
+- STANDARD cannot reach PENDING_CRO_APPROVAL
+- HR_TRANSFER cannot enter PENDING_HR_APPROVAL
+- Each refused with 409 INVALID_STATE_TRANSITION.
+
+## TC-ROUTE-03 — Rejection from any stage of any route
+
+- **Maps to:** AC4, AC7, AC11
+- Rejection is permitted from both stages of all three routes, and terminates the workflow
+- **And** a rejection attempted from a non-pending status is refused.
+
+## TC-ROUTE-04 — Terminal states stay terminal
+
+- **Maps to:** AC9, AC11
+- REJECTED and COMPLETED permit no approval transition on any route.
+
+## TC-ROUTE-05 — Submission enters its own route
+
+- **Maps to:** AC11
+- A SUBMITTED request is routed to the first stage of the route recorded against it, and the
+  ROUTE action records that status with a SYSTEM actor
+- **And** routing is idempotent: it applies only while the request is still SUBMITTED.
+
+## Approver authorisation coverage
+
+## TC-APR-01 — The HR stage is scoped to the employee's own HR
+
+- **Maps to:** AC12
+- The assigned HR is permitted and recorded as HR
+- The department HRVP is permitted and recorded as HRVP
+- An HR user of another department or another location of the same department is refused
+- A user holding no HR role is refused even if they are named on the request.
+
+## TC-APR-02 — The escalated stage is scoped to the authority
+
+- **Maps to:** AC14
+- Only a CRO holder may act; Manager, HR and HRVP are each refused
+- **And** the refusal leaves the status at PENDING_CRO_APPROVAL and adds no history row.
+
+## TC-APR-03 — Self-approval is refused at every stage
+
+- **Maps to:** AC13
+- The subject is refused with SELF_APPROVAL_FORBIDDEN whatever roles they hold, including holding
+  MANAGER, HR and CRO simultaneously.
+
+## TC-APR-04 — Circular approval is refused at every stage
+
+- **Maps to:** AC13
+- An approver who reports directly to the subject is refused
+- An approver who reports indirectly — two or more levels below — is refused
+- **And** the reporting-chain query terminates on malformed data, by depth bound.
+
+## TC-APR-05 — The HRVP is the fallback, so the request is not stalled
+
+- **Maps to:** AC12, AC13
+- **Given** an assigned HR disqualified by TC-APR-03 or TC-APR-04
+- **Then** the department HRVP can still act
+- **Rationale:** a refusal that left no eligible approver would convert a safety rule into a
+  deadlock.
+
+## TC-APR-06 — Approvers come from the snapshot
+
+- **Maps to:** AC12
+- Re-mapping the department's HR while a request is at the HR stage does not change who may act
+- **And** the newly mapped HR is refused.
+
+## Pending-queue coverage
+
+## TC-QUEUE-01 — Each approver sees only their own work
+
+- **Maps to:** AC15
+- A manager sees requests where they are the recorded reporting manager
+- An HR user sees requests where they are the recorded assigned HR or department HRVP, **not** every
+  request awaiting HR
+- A CRO holder sees requests at the escalated stage
+- An employee with none of those roles sees an empty queue.
+
+## TC-QUEUE-02 — No approver sees their own request
+
+- **Maps to:** AC15
+- An approver's own transfer request never appears in their queue, on any route.
+
+## History coverage
+
+## TC-HIST-01 — The escalated decision is recorded like any other
+
+- **Maps to:** AC10, AC16
+- Stage, action, acting role, actor, comment, both statuses and the timestamp are retained for
+  CRO_APPROVAL exactly as for the other stages.
+
+## TC-HIST-02 — The history is append-only across all four stages
+
+- **Maps to:** AC9, AC16
+- A second final decision on any stage is refused by the database constraint, and the original row
+  is unchanged.
+
+## TC-HIST-03 — The history reaches approvers, not the employee
+
+- **Maps to:** AC16
+- An authorised approver receives it on API01
+- **And** the employee-facing journey contains no approver name, comment or history
+  (	ransfer-status-tracking).
+
+## Revised expectations
+
+| Was (v1.1) | Now (v1.2) | Why |
+|---|---|---|
+| Any user holding the HR role may action the HR stage | Only the employee's assigned HR or their department HRVP | BRD §17.2 CR-002. UT18 is the test that now fails the old behaviour |
+| No transfer type requires extra approvals | Manager and HR transfers are escalated to the organisation-level authority, still within two stages | BRD §17.2 CR-001 |
+| Pending HR queue returns every request awaiting HR | Scoped to the requests the HR user is the named approver for | AC15 |
+
+## Regression coverage that must stay green
+
+- The standard employee route: manager confirmation, then HR validation, then APPROVED (UT01–UT08).
+- Rejection requires a comment (UT05).
+- Duplicate and stale decisions are refused with 409, and the original decision survives
+  (UT10, UT11).
+- Status and history change atomically; a failure in either rolls back both.
+- Concurrent decisions on one stage: exactly one wins.
+- No approval capability is gained from knowing a request reference.
+## TC-HIST-04 — The approver view is stage-scoped
+
+- **Maps to:** AC16
+- **Given** a request at an approval stage the viewer is the named approver of
+- **Then** API01 returns the view and the history
+- **Given** the same request once the route has completed, or after rejection
+- **Then** API01 returns `409`, because no stage remains to review
+- **And** the history rows are still present in persistence, so AC10 holds
+- **Rationale:** this is v1.1 behaviour, unchanged by v1.2, and it is asserted rather than assumed
+  so that the boundary between "retained" and "retrievable" is visible. Reading the history of a
+  concluded request is open decision OD-006 and is deliberately not implemented.

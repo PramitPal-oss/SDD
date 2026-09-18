@@ -6,7 +6,14 @@ import { SessionProvider } from './features/auth/SessionProvider';
 import type { SignedInUser } from './features/auth/authApi';
 
 vi.mock('./features/transfer-request/transferRequestApi', () => ({
-  loadTransferOptions: vi.fn().mockResolvedValue({ departments: [], locations: [], jobPositions: [] }),
+  loadTransferOptions: vi.fn().mockResolvedValue({
+    departments: [], locations: [], jobPositions: [],
+    currentAssignment: {
+      departmentId: '', locationId: '', jobPositionId: '', employeeId: '', employeeName: '',
+      departmentName: '', locationName: '', jobPositionName: '', reportingManagerName: null,
+      assignedHrName: null, assignedHrvpName: null, employmentStatus: ''
+    }
+  }),
   submitTransferRequest: vi.fn()
 }));
 vi.mock('./features/transfer-status/transferStatusApi', () => ({
@@ -28,10 +35,14 @@ vi.mock('./features/employee-import/employeeImportApi', () => ({
 // here; the accounts are therefore built inside the factory.
 vi.mock('./features/auth/authApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./features/auth/authApi')>()),
-  loadPortalAccounts: vi.fn().mockResolvedValue([
-    { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' },
-    { portalUserId: 'local-super-admin', displayName: 'Priya Nair', roles: ['SUPER_ADMIN'], primaryRoleLabel: 'Super Administrator' }
-  ])
+  searchPortalAccounts: vi.fn().mockResolvedValue({
+    accounts: [
+      { portalUserId: 'local-employee', displayName: 'Asha Rao', roles: ['EMPLOYEE'], primaryRoleLabel: 'Employee' },
+      { portalUserId: 'local-super-admin', displayName: 'Priya Nair', roles: ['SUPER_ADMIN'], primaryRoleLabel: 'Super Administrator' }
+    ],
+    total: 2,
+    truncated: false
+  })
 }));
 
 const employee: SignedInUser = {

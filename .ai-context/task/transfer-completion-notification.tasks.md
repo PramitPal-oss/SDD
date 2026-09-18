@@ -169,3 +169,54 @@ This task set is complete when:
 - `.ai-context/architecture.md` reflects final design decisions;
 - any required ADR has been created;
 - Gate 2 evidence can trace implementation back to task IDs and acceptance-criteria IDs.
+
+---
+
+# Revision R2 — Stakeholder Access to the Confirmation (2026-09-18)
+
+Derived from 	ransfer-completion-notification.spec.md v1.2 and
+	ransfer-completion-notification.plan.md "Revision R2".
+
+## transfer-completion-notification.T13 — Relationship-based access to the confirmation
+
+**Objective**
+
+Apply the shared access decision to the completion confirmation.
+
+**Scope**
+
+- indByRequestIdWithRelations(requestId) returns the transfer **and** the subject employee's
+  relation facts in one query.
+- indViewerByPortalUserId resolves the viewer's employee id and roles.
+- indOwnedByRequestId and equestExists are removed: they existed only to distinguish "not
+  yours" from "does not exist" after an ownership lookup missed, which the shared decision answers
+  directly.
+- ccessBasis is added to the confirmation.
+- API02 is unchanged and stays behind 	ransfer.orchestrate; the organisation-level authority does
+  not hold that permission.
+
+- **Acceptance Mapping** — AC9, AC12
+- **Spec Test Mapping** — UT15, and employee-data-access-control.UT12
+
+## transfer-completion-notification.T14 — Authorisation precedes the completion check
+
+**Objective**
+
+Ensure an unauthorised caller cannot infer completion state from the response.
+
+**Scope**
+
+Take the access decision **before** evaluating the transfer's completion state, so an unauthorised
+caller receives 403 and never a 409.
+
+- **Acceptance Mapping** — AC9
+- **Spec Test Mapping** — UT16
+- **Done when** an unrelated viewer asking about an incomplete transfer receives 403, and an
+  authorised viewer asking about an incomplete transfer still receives 409.
+
+## Unchanged by R2
+
+A notification remains a consequence of a committed COMPLETED state and can never produce one; the
+recorded status and the outstanding-activity count must both agree; the unique
+(transfer_request_id, event_type) constraint keeps reprocessing idempotent; and a notification
+failure never reverts a completed transfer. Their tests remain green.

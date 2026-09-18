@@ -1,4 +1,5 @@
 import { TransferCompletionError } from './transfer-completion.errors.js';
+import { resolveAccessBasis } from '../employee-directory/employee-directory.access.js';
 import type {
   CompletionConfirmation,
   CompletionNotificationResult,
@@ -9,17 +10,28 @@ import type {
 export class TransferCompletionService {
   constructor(private readonly repository: CompletionRepository) {}
 
+  /**
+   * The confirmation is employee-facing, and is additionally visible to that employee's own
+   * organisational stakeholders — their reporting manager, their assigned HR or the department's
+   * HRVP, and the organisation-level authority. Every other portal user is refused
+   * (employee-data-access-control.AC4, AC5).
+   */
   async getConfirmation(requestId: string, portalUserId: string): Promise<CompletionConfirmation> {
-    const transfer = await this.repository.findOwnedByRequestId(requestId, portalUserId);
-
-    if (!transfer) {
-      // Ownership failure and non-existence are distinguished only after the owned lookup misses.
-      if (await this.repository.requestExists(requestId)) {
-        throw new TransferCompletionError(403, 'FORBIDDEN', 'You are not authorised to view this transfer confirmation');
-      }
+    const found = await this.repository.findByRequestIdWithRelations(requestId);
+    if (!found) {
       throw new TransferCompletionError(404, 'NOT_FOUND', 'Transfer request not found');
     }
 
+    const viewer = await this.repository.findViewerByPortalUserId(portalUserId);
+    const accessBasis = viewer
+      ? resolveAccessBasis({ ...viewer, portalUserId }, found.relations)
+      : null;
+
+    if (!accessBasis) {
+      throw new TransferCompletionError(403, 'FORBIDDEN', 'You are not authorised to view this transfer confirmation');
+    }
+
+    const transfer = found.transfer;
     this.assertCompleted(transfer, 'Transfer is not yet completed');
 
     return {
@@ -31,7 +43,8 @@ export class TransferCompletionService {
         role: transfer.role,
         effectiveDate: transfer.effectiveDate
       },
-      completedAt: transfer.completedAt
+      completedAt: transfer.completedAt,
+      accessBasis
     };
   }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Building2, Info, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,40 +10,66 @@ import {
   CardTitle
 } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue
-} from '@/components/ui/select';
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { loadPortalAccounts as defaultLoadAccounts, type PortalAccount } from './authApi';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import {
+  searchPortalAccounts as defaultSearchAccounts,
+  type PortalAccount,
+  type PortalAccountPage
+} from './authApi';
 import { useSession } from './SessionProvider';
 
 interface Props {
-  loadAccounts?: () => Promise<PortalAccount[]>;
+  searchAccounts?: (search: string) => Promise<PortalAccountPage>;
 }
 
-export function LoginPage({ loadAccounts = defaultLoadAccounts }: Props) {
+export function LoginPage({ searchAccounts = defaultSearchAccounts }: Props) {
   const { signIn, signingIn } = useSession();
-  const [accounts, setAccounts] = useState<PortalAccount[] | null>(null);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState<PortalAccountPage | null>(null);
+  const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState('');
+  const [chosen, setChosen] = useState<PortalAccount | null>(null);
   const [message, setMessage] = useState('');
 
+  const debouncedSearch = useDebouncedValue(search);
+
+  /*
+   * The portal user list is searched on the server. An imported organisation has hundreds of
+   * sign-in accounts, so downloading all of them and filtering in the browser would get slower
+   * with every employee imported — and this endpoint is reachable before sign-in.
+   */
   useEffect(() => {
     let active = true;
-    loadAccounts()
-      .then((loaded) => { if (active) setAccounts(loaded); })
+    setSearching(true);
+    searchAccounts(debouncedSearch)
+      .then((result) => { if (active) setPage(result); })
       .catch(() => {
         if (!active) return;
-        setAccounts([]);
+        setPage({ accounts: [], total: 0, truncated: false });
         setMessage('Portal users could not be loaded. Please try again.');
-      });
+      })
+      .finally(() => { if (active) setSearching(false); });
     return () => { active = false; };
-  }, [loadAccounts]);
+  }, [searchAccounts, debouncedSearch]);
+
+  const options = useMemo<ComboboxOption[]>(
+    () => (page?.accounts ?? []).map((account) => ({
+      value: account.portalUserId,
+      label: `${account.displayName} — ${account.primaryRoleLabel}`,
+      description: account.portalUserId
+    })),
+    [page]
+  );
+
+  const select = (portalUserId: string) => {
+    setSelected(portalUserId);
+    // Remembered, because the next search may no longer contain the chosen account.
+    setChosen(page?.accounts.find((account) => account.portalUserId === portalUserId) ?? null);
+  };
 
   const submit = async () => {
     if (!selected || signingIn) return;
@@ -54,8 +80,6 @@ export function LoginPage({ loadAccounts = defaultLoadAccounts }: Props) {
       setMessage('Sign-in failed. Select a portal user and try again.');
     }
   };
-
-  const chosen = accounts?.find((account) => account.portalUserId === selected);
 
   return (
     <main className="bg-background flex min-h-screen items-center justify-center p-6">
@@ -74,28 +98,37 @@ export function LoginPage({ loadAccounts = defaultLoadAccounts }: Props) {
           <CardHeader>
             <CardTitle>Sign in</CardTitle>
             <CardDescription>
-              Choose the portal user you are signing in as to continue to the internal transfer journey.
+              Search for the portal user you are signing in as to continue to the internal transfer
+              journey.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="portal-user">Portal user</Label>
-              {accounts === null ? (
+              {page === null ? (
                 <Skeleton className="h-9 w-full" />
               ) : (
-                <Select value={selected} onValueChange={setSelected} disabled={signingIn}>
-                  <SelectTrigger id="portal-user" aria-label="Portal user">
-                    <SelectValue placeholder="Select a portal user" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.portalUserId} value={account.portalUserId}>
-                        {account.displayName} — {account.primaryRoleLabel}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Combobox
+                  id="portal-user"
+                  aria-label="Portal user"
+                  value={selected}
+                  onChange={select}
+                  options={options}
+                  onSearchChange={setSearch}
+                  loading={searching}
+                  disabled={signingIn}
+                  placeholder="Select a portal user"
+                  // Name and portal user id only: the endpoint is reachable before sign-in, so it
+                  // must not be searchable by a value it never returns.
+                  searchPlaceholder="Search by name or portal user ID…"
+                  emptyMessage="No portal user matches that search."
+                  footnote={
+                    page.truncated
+                      ? `Showing ${page.accounts.length} of ${page.total} matches. Keep typing to narrow the list.`
+                      : undefined
+                  }
+                />
               )}
             </div>
 

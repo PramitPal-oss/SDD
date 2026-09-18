@@ -26,10 +26,13 @@ All six features of the Employee Internal Transfer journey are implemented: empl
 import employees
       ↓
 employee submits transfer request        POST /api/v1/internal-transfers
-      ↓ (system routes)
-manager confirms                         POST /api/v1/internal-transfers/:id/approval
+      ↓ (system routes by the employee's own roles)
       ↓
-HR validates and approves                POST /api/v1/internal-transfers/:id/approval
+   a regular employee   manager confirms → assigned HR validates
+   a Manager            assigned HR validates → CRO approves
+   an HR user           reporting manager confirms → CRO approves
+      ↓
+each decision                            POST /api/v1/internal-transfers/:id/approval
       ↓ (orchestration starts automatically)
 organisational update + payroll / IT / facilities where applicable
       ↓ (all required activities complete)
@@ -46,7 +49,9 @@ employee-internal-transfer/
 │   ├── web/                 # React + TypeScript (Dockerfile → nginx)
 │   │   └── nginx.conf       # serves the SPA, proxies /api to the api service
 │   └── api/                 # Node + Express + TypeScript (Dockerfile → node)
-│       └── migrations/      # applied in filename order, 001 … 007
+│       ├── migrations/      # applied in filename order, 001 … 012
+│       └── scripts/         # generate-sample-employees.ts
+├── sample-data/             # 500-record sample employee import workbook
 ├── docker-compose.yml       # PostgreSQL only, for local `npm run dev`
 ├── package.json             # npm workspaces
 └── README.md
@@ -78,12 +83,12 @@ and before the API starts. Every migration is idempotent, so `docker compose up 
 against an existing volume. To start from an empty database, use `docker compose down -v`.
 
 The containerised stack is a **demo**: the API runs with portal session authentication enabled and
-the database is seeded with the demo employees from migrations 007 and 009, so the journey can be
+the database is seeded with the demo organisation from migrations 007, 009 and 012, so the journey can be
 walked without the hosting portal's identity provider. The portal opens on a sign-in screen where
 you choose which seeded portal user to act as.
 
 For a real deployment, set `PORTAL_SESSION_AUTH_ENABLED=false` on the `api` service and skip
-migrations 007 and 009. The hosting portal's authentication adapter is then the only identity
+migrations 007, 009 and 012. The hosting portal's authentication adapter is then the only identity
 source, and no sign-in route is registered at all. See
 `.ai-context/adr/ADR-0001-portal-session-authentication.md`.
 
@@ -94,25 +99,112 @@ npm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 docker compose up -d
-# Apply every migration in apps/api/migrations in filename order (001 … 009).
+# Apply every migration in apps/api/migrations in filename order (001 … 012).
 npm run dev
 ```
 
-Migrations `007_local_demo_fixtures.sql` and `009_local_demo_super_admin.sql` are for local demos
+Migrations `007_local_demo_fixtures.sql`, `009_local_demo_super_admin.sql` and
+`012_local_demo_organisation.sql` are for local demos
 only. They seed the employees whose `portal_user_id` values back the sign-in screen, so the
 multi-actor journey can be walked on one machine. Do not apply them to a shared or production
 database.
 
-| Portal user | Employee | Role | What they can do |
-| --- | --- | --- | --- |
-| `local-employee` | Asha Rao | `EMPLOYEE` | Raises and tracks her transfer request |
-| `local-manager` | Vikram Sen | `MANAGER` | Asha's manager, confirms the request |
-| `local-hr` | Meera Iyer | `HR` | Validates and approves |
-| `local-super-admin` | Priya Nair | `SUPER_ADMIN` | Imports employee master data |
+| Portal user | Employee | Role | Organisational mapping | What they can do |
+| --- | --- | --- | --- | --- |
+| `local-employee` | Asha Rao | `EMPLOYEE` | ENG / Kolkata, manager Vikram Sen, HR Meera Iyer | Raises and tracks her transfer request |
+| `local-manager` | Vikram Sen | `MANAGER` | ENG / Kolkata, manager Rohan Bhattacharya | Asha's manager, confirms her request |
+| `local-hr` | Meera Iyer | `HR` | HR / Bengaluru, manager Sanjana Ghosh | Assigned HR for ENG, HR, IT and others |
+| `local-super-admin` | Priya Nair | `SUPER_ADMIN` | IT / Bengaluru | Imports employee master data, and nothing else |
+| `local-cro` | Rohan Bhattacharya | `CRO` | OPS / Delhi, no reporting manager | Approves escalated transfers; reads any employee; changes nothing |
+| `local-hrvp` | Sanjana Ghosh | `EMPLOYEE`, `HRVP` | HR / Bengaluru, manager Rohan | HR Vice President for every demo department; fallback HR approver |
+| `local-rnd-manager` | Aditya Saha | `EMPLOYEE`, `MANAGER` | R&D / Kolkata, manager Rohan, HR Ankita Dutta | Pramit's manager |
+| `local-rnd-hr` | Ankita Dutta | `EMPLOYEE`, `HR` | R&D / Kolkata, manager Sanjana | Assigned HR for R&D Kolkata |
+| `local-rnd-hr-blr` | Nikhil Rao | `EMPLOYEE`, `HR` | R&D / Bengaluru, manager Sanjana | Assigned HR for R&D **Bengaluru** only |
+| `local-rnd-employee` | Pramit Pal | `EMPLOYEE` | R&D / Kolkata, Software Engineer, manager Aditya, HR Ankita | The worked example from the requirements |
 
 Sign in as each in turn to walk the journey. Permissions come from the role assignments in the
 database, so only the Super Administrator can reach employee import — an Employee session receives
 `403` from the import API, not merely a hidden navigation item.
+
+### Walking each approval route
+
+| Sign in as | Submit a transfer | Route | Approvers, in order |
+| --- | --- | --- | --- |
+| `local-rnd-employee` (Pramit) | a regular employee | `STANDARD` | Aditya Saha, then Ankita Dutta |
+| `local-rnd-manager` (Aditya) | a Manager | `MANAGER_TRANSFER` | Ankita Dutta, then Rohan Bhattacharya |
+| `local-rnd-hr` (Ankita) | an HR user | `HR_TRANSFER` | Sanjana Ghosh, then Rohan Bhattacharya |
+
+Two refusals worth trying, because they are the point of the revision:
+
+- Sign in as `local-rnd-hr-blr` (Nikhil, HR for R&D **Bengaluru**) and open Pramit's request. The
+  API returns `403` — holding the `HR` role is not access; being *this employee's* HR is.
+- Sign in as `local-manager` (Vikram, a manager of another team) and request
+  `GET /api/v1/employees/E005`. The API returns `404`, exactly as it would for an employee that does
+  not exist.
+
+### Employee details
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/v1/employees/me` | Your own organisational mapping |
+| `GET /api/v1/employees` | The employees your relationships entitle you to see |
+| `GET /api/v1/employees/:employeeId` | One employee, refused unless a relationship exists |
+
+Each response states the `accessBasis` — `SELF`, `MANAGER`, `HR`, `HRVP` or `CRO` — that permitted
+it, so an authorisation decision is never invisible.
+
+### Sample employee data
+
+```bash
+npm run sample:employees -w apps/api
+```
+
+Regenerates `sample-data/employee-import-sample-500.xlsx`: 500 employees with distinct names across
+12 departments, 9 locations and 18 job positions, with 2 organisation-level authorities, 2 HR Vice
+Presidents, 25 HR business partners and 37 managers, all relationally consistent. Every row carries
+a portal user identifier, so each of the 500 can sign in.
+
+The generator reads its own output back with the production parser and runs the production validator
+over it, so a workbook the import would reject cannot be published.
+
+The blank template is at `GET /api/v1/admin/employees/import-template`, or the
+**Download sample Excel** action on the import screen.
+
+### Importing the 500-record sample
+
+The demo fixtures and the sample workbook describe **two different organisations**, and each claims
+an HR and an HRVP for the departments it occupies. Loading both into one database makes the import
+fail with `HR_ASSIGNMENT_CONFLICT` — which is the validation working correctly, because two
+contradictory statements about one department's HR is exactly what it exists to catch.
+
+So bring the stack up without the demo organisation:
+
+```bash
+docker compose down -v                                  # start from an empty database
+SKIP_DEMO_ORGANISATION=true docker compose up -d --build
+```
+
+On Windows PowerShell:
+
+```powershell
+docker compose down -v
+$env:SKIP_DEMO_ORGANISATION = 'true'; docker compose up -d --build
+```
+
+Migration 009 still runs either way, so **Priya Nair (`local-super-admin`)** exists and can perform
+the import — BRD AS-015 assumes a pre-existing administrator.
+
+Then sign in as Priya, open **Employee import**, and upload
+`sample-data/employee-import-sample-500.xlsx`. After that:
+
+- the sign-in screen offers all 501 portal users, searched on the server as you type;
+- **Employee details** shows any employee your relationships entitle you to, also searched on the
+  server;
+- **Request a transfer** shows your own current location, department, role, reporting manager and
+  assigned HR / HRVP before you choose where to move to.
+
+Leave `SKIP_DEMO_ORGANISATION` unset (the default) to get the scripted demo organisation in the
+table above instead, which needs no import to walk every approval route.
 
 ### Sign-in API
 

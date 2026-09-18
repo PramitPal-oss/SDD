@@ -4,8 +4,10 @@ import type { StatusSource } from './features/transfer-status/transfer-status.ty
 const base: StatusSource = {
   requestId: 'TRF-000001',
   status: 'PENDING_MANAGER_APPROVAL',
+  approvalRoute: 'STANDARD',
   managerApproved: false,
   hrApproved: false,
+  croApproved: false,
   activities: []
 };
 
@@ -121,5 +123,61 @@ describe('transfer-status-tracking.T07/T08 journey composition', () => {
       activities: allActivities({ IT_ACCESS_UPDATE: 'FAILED' })
     }));
     expect(serialised).not.toMatch(/uuid|employee_id|last_error|attempt_count|reference_id/i);
+  });
+});
+
+
+describe('transfer-status-tracking.T09 route-aware journey composition', () => {
+  // UT19 — a stage a route does not use is reported NOT_REQUIRED, never silently skipped.
+  it('marks the manager stage NOT_REQUIRED for a manager transfer', () => {
+    const view = composeStatusView({ ...base, approvalRoute: 'MANAGER_TRANSFER', status: 'PENDING_HR_APPROVAL' });
+    expect(stage(view, 'MANAGER_REVIEW')).toBe('NOT_REQUIRED');
+    expect(stage(view, 'HR_VALIDATION')).toBe('PENDING');
+    expect(stage(view, 'ORG_AUTHORITY_REVIEW')).toBe('NOT_STARTED');
+    expect(view.pendingActions.map((action) => action.stakeholder)).toEqual(['HR']);
+  });
+
+  it('marks the HR stage NOT_REQUIRED for an HR transfer', () => {
+    const view = composeStatusView({ ...base, approvalRoute: 'HR_TRANSFER' });
+    expect(stage(view, 'MANAGER_REVIEW')).toBe('PENDING');
+    expect(stage(view, 'HR_VALIDATION')).toBe('NOT_REQUIRED');
+    expect(view.pendingActions.map((action) => action.stakeholder)).toEqual(['Manager']);
+  });
+
+  it('never shows the organisation-level stage on a regular employee transfer', () => {
+    expect(stage(composeStatusView(base), 'ORG_AUTHORITY_REVIEW')).toBe('NOT_REQUIRED');
+  });
+
+  // UT20 — the escalated stage becomes the pending stakeholder in its turn.
+  it('shows the organisation-level authority as pending at the escalated stage', () => {
+    const view = composeStatusView({
+      ...base, approvalRoute: 'MANAGER_TRANSFER', status: 'PENDING_CRO_APPROVAL', hrApproved: true
+    });
+    expect(stage(view, 'HR_VALIDATION')).toBe('COMPLETED');
+    expect(stage(view, 'ORG_AUTHORITY_REVIEW')).toBe('PENDING');
+    expect(view.pendingActions.map((action) => action.stakeholder)).toEqual(['Organisation-Level Authority']);
+  });
+
+  it('completes both escalated stages once the authority approves', () => {
+    const view = composeStatusView({
+      ...base, approvalRoute: 'HR_TRANSFER', status: 'APPROVED', managerApproved: true, croApproved: true
+    });
+    expect(stage(view, 'MANAGER_REVIEW')).toBe('COMPLETED');
+    expect(stage(view, 'ORG_AUTHORITY_REVIEW')).toBe('COMPLETED');
+    expect(view.pendingActions).toHaveLength(0);
+  });
+
+  it('reports the route it composed so the journey is explainable', () => {
+    expect(composeStatusView({ ...base, approvalRoute: 'HR_TRANSFER' }).approvalRoute).toBe('HR_TRANSFER');
+  });
+
+  it('attributes a rejection to the stage that was awaiting a decision', () => {
+    const view = composeStatusView({
+      ...base, approvalRoute: 'MANAGER_TRANSFER', status: 'REJECTED', hrApproved: true
+    });
+    expect(stage(view, 'MANAGER_REVIEW')).toBe('NOT_REQUIRED');
+    expect(stage(view, 'HR_VALIDATION')).toBe('COMPLETED');
+    expect(stage(view, 'ORG_AUTHORITY_REVIEW')).toBe('COMPLETED');
+    expect(view.pendingActions).toHaveLength(0);
   });
 });

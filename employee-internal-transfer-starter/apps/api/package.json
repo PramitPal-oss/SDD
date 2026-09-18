@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sample:employees": "tsx scripts/generate-sample-employees.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

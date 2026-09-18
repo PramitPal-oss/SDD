@@ -1,10 +1,31 @@
 import { apiClient } from '../../lib/apiClient';
 
 export interface ReferenceOption { id: string; name: string }
+/**
+ * The employee's present assignment.
+ *
+ * The identifiers let the form refuse an unchanged request before submitting; the names and
+ * relationships let it show the employee the details they are transferring from (BR-029, BR-030).
+ */
+export interface CurrentAssignment {
+  departmentId: string;
+  locationId: string;
+  jobPositionId: string;
+  employeeId: string;
+  employeeName: string;
+  departmentName: string;
+  locationName: string;
+  jobPositionName: string;
+  reportingManagerName: string | null;
+  assignedHrName: string | null;
+  assignedHrvpName: string | null;
+  employmentStatus: string;
+}
 export interface TransferOptions {
   departments: ReferenceOption[];
   locations: ReferenceOption[];
   jobPositions: ReferenceOption[];
+  currentAssignment: CurrentAssignment;
 }
 export interface CreateTransferRequestInput {
   proposedDepartmentId: string;

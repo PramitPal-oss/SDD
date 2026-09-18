@@ -1321,3 +1321,176 @@ If implementation reaches any of these decisions before Gate 1 resolves them, st
 - third-party workflow engine.
 
 These belong to other specifications or future requirements.
+
+---
+
+# Revision R2 — Role-Dependent Approval Routes (2026-09-18)
+
+Derived from 	ransfer-approval-workflow.spec.md v1.2 and
+	ransfer-approval-workflow.plan.md "Revision R2".
+
+## Additional Task Execution Rules for R2
+
+- Every route has exactly **two** approval stages. A change that gives a route a third stage
+  contradicts BR-033 and must stop for specification review.
+- Approver identities come from the snapshot on the request, never from a live resolution.
+- Holding the HR role is not sufficient to action the HR stage. The actor must be the employee's
+  Assigned HR or that department's HRVP.
+- PENDING_CRO_APPROVAL and CRO_APPROVAL are the canonical escalated status and stage.
+
+## transfer-approval-workflow.T24 — Route table and route-aware transitions
+
+**Objective**
+
+Replace the single transition map with a route table, and derive transitions from it.
+
+**Scope**
+
+- ROUTE_SEQUENCE for STANDARD, MANAGER_TRANSFER and HR_TRANSFER.
+- outeForSubjectRoles, stagesForRoute, entryStatusFor, and route-aware
+  isTransitionAllowed, ssertTransition and 
+extStatusFor.
+- PENDING_CRO_APPROVAL → pending role CRO, stage CRO_APPROVAL.
+- APPROVED → IN_PROGRESS → COMPLETED stay declared here, owned by orchestration.
+
+- **Acceptance Mapping** — AC11
+- **Spec Test Mapping** — UT15, UT16, UT17
+- **Done when** a transition valid on another route is refused, and each route reports exactly two
+  approval stages.
+
+## transfer-approval-workflow.T25 — Schema for the escalated stage
+
+**Objective**
+
+Let the database hold the escalated status, stage and actor.
+
+**Scope**
+
+- employee_transfer_requests.status check constraint gains PENDING_CRO_APPROVAL.
+- pproval_route column, constrained to the three routes.
+- current_hr_employee_id, current_hrvp_employee_id approver snapshot, with
+  	ransfer_requests_hr_idx and (approval_route, status) indexes.
+- 	ransfer_approval_actions.stage gains CRO_APPROVAL; ctor_role gains HRVP and CRO.
+- pproval_actions_one_decision_per_stage continues to cover every stage, including the new one.
+
+- **Acceptance Mapping** — AC11, AC9
+- **Done when** the escalated status, stage and actor roles persist, and a second final decision on
+  the escalated stage is refused by the database.
+
+## transfer-approval-workflow.T26 — Scoped HR approver
+
+**Objective**
+
+Narrow the HR stage to the employee's own HR (CR-002).
+
+**Scope**
+
+At the HR stage, permit the actor only when they hold HR or HRVP **and** are the request's
+snapshotted Assigned HR or HRVP. Report the acting role as HR or HRVP accordingly.
+
+- **Acceptance Mapping** — AC12
+- **Spec Test Mapping** — UT18, UT19
+- **Done when** an HR user from another department is refused with the state and history unchanged,
+  and the department HRVP can act and is recorded as HRVP.
+
+## transfer-approval-workflow.T27 — Organisation-level approval stage
+
+**Objective**
+
+Let the organisation-level authority action the escalated stage, and nobody else.
+
+**Scope**
+
+At PENDING_CRO_APPROVAL, permit only an actor holding CRO. Record the decision as stage
+CRO_APPROVAL with actor role CRO. Final approval on an escalated route reaches APPROVED and
+triggers downstream orchestration exactly as the standard route does.
+
+- **Acceptance Mapping** — AC14
+- **Spec Test Mapping** — UT21, UT22, UT23, UT24
+- **Done when** both escalated routes complete end to end, a Manager, HR user or HRVP is refused at
+  the escalated stage, and the history records the stage and actor role.
+
+## transfer-approval-workflow.T28 — Self-approval and circular-approval prevention
+
+**Objective**
+
+Refuse an approver who is the subject, or who reports to the subject.
+
+**Scope**
+
+- The existing self-approval refusal gains the explicit code SELF_APPROVAL_FORBIDDEN.
+- eportsTo(actor, subject) — a recursive walk up the actor's reporting line, depth-bounded as a
+  safety net against a cycle in master data — refuses with CIRCULAR_APPROVAL_FORBIDDEN.
+- Applied at **every** stage, not only the HR stage.
+
+- **Acceptance Mapping** — AC13
+- **Spec Test Mapping** — UT20
+- **Done when** a subordinate cannot approve their own manager's transfer, the refusal records
+  nothing, and the department HRVP remains eligible so the request is not stalled.
+
+## transfer-approval-workflow.T29 — Route-aware submission routing
+
+**Objective**
+
+Route a committed submission into the first stage of its own route.
+
+**Scope**
+
+outeSubmitted reads the request's pproval_route FOR UPDATE, derives the entry status from it
+and records the ROUTE action with that status. Still idempotent: it applies only to a request still
+in SUBMITTED.
+
+- **Acceptance Mapping** — AC11
+- **Spec Test Mapping** — UT16, UT17
+
+## transfer-approval-workflow.T30 — Scoped pending-approval queues
+
+**Objective**
+
+Show an approver only the requests they are the named approver for.
+
+**Scope**
+
+Scope the HR clause to current_hr_employee_id or current_hrvp_employee_id; add the escalated
+clause for CRO holders; keep the manager clause; keep excluding the actor's own request. Include
+pprovalRoute in each entry.
+
+- **Acceptance Mapping** — AC15
+- **Spec Test Mapping** — UT26
+- **Done when** an HR user no longer sees requests for employees who are not mapped to them, and no
+  approver sees their own request.
+
+## transfer-approval-workflow.T31 — Approval history exposure
+
+**Objective**
+
+Return the retained history to authorised approvers.
+
+**Scope**
+
+listHistory returns each stage, action, actor role, actor name, comment, status transition and
+timestamp, ordered by time, with internal identifiers absent. Returned on API01 to an authorised
+approver only; not exposed through the employee-facing journey.
+
+- **Acceptance Mapping** — AC10, AC16
+- **Spec Test Mapping** — UT24, UT25
+
+## transfer-approval-workflow.T32 — Approver-facing organisational context
+
+**Objective**
+
+Give an approver the organisational mapping they need to judge a request.
+
+**Scope**
+
+Add pprovalRoute, employee.currentManager, employee.assignedHr and hrApprovalCompleted to
+the approval view, and route labels to the approvals screen.
+
+- **Acceptance Mapping** — AC2, AC11
+- **Spec Test Mapping** — UT02
+
+## Unchanged by R2
+
+Explicit persisted state, the status-conditional update that makes concurrent and stale decisions
+safe, the append-only history, one final decision per stage, mandatory rejection comments, and the
+transactional coupling of status and history. Their tests remain green.

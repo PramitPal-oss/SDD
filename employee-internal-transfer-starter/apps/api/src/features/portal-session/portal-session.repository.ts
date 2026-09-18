@@ -6,8 +6,15 @@ import type {
   PortalAccount
 } from './portal-session.types.js';
 
+/** A bounded, optionally filtered request for sign-in accounts. */
+export interface AccountQuery {
+  search: string;
+  limit: number;
+}
+
 export interface PortalSessionRepository {
-  listAccounts(): Promise<PortalAccount[]>;
+  listAccounts(query: AccountQuery): Promise<PortalAccount[]>;
+  countAccounts(search: string): Promise<number>;
   findSignInSubject(portalUserId: string): Promise<AuthenticatedPortalUser | null>;
   createSession(record: NewSessionRecord): Promise<void>;
   findActiveSession(tokenHash: string): Promise<AuthenticatedPortalUser | null>;
@@ -28,6 +35,23 @@ interface IdentityRow extends AccountRow {
 
 // Permissions are the union of the permissions of every role held. The aggregation happens in SQL
 // so that authenticating a request costs one round trip.
+/**
+ * What the sign-in search matches on.
+ *
+ * Deliberately only the two values this endpoint already returns — the display name and the portal
+ * user identifier. The endpoint is reachable before sign-in, so searching by a value it does not
+ * disclose (an employee code, an email) would let an unauthenticated caller confirm that value
+ * exists without ever seeing it returned. Constitution §6: data minimisation applies to what a
+ * caller can *learn*, not only to what is projected.
+ *
+ * $1 is the search term, bound as a parameter and never concatenated. Empty matches everything.
+ */
+const ACCOUNT_SEARCH_PREDICATE = `
+     $1 = ''
+  OR e.first_name || ' ' || e.last_name ILIKE '%' || $1 || '%'
+  OR e.portal_user_id ILIKE '%' || $1 || '%'
+`;
+
 const ROLE_AGGREGATION = `
        array_agg(DISTINCT r.code) AS roles,
        coalesce(
@@ -54,16 +78,22 @@ export class PostgresPortalSessionRepository implements PortalSessionRepository 
    *
    * Only employees that can actually sign in are offered: the inner join on employee_roles drops
    * role-less employees, and the predicate drops employees with no portal user identifier.
+   *
+   * Searched and bounded in SQL. An organisation imported from a workbook has hundreds of portal
+   * users, and returning all of them would make the sign-in screen slower the more employees the
+   * portal holds — and would send a full employee directory to an unauthenticated caller.
    */
-  async listAccounts(): Promise<PortalAccount[]> {
+  async listAccounts({ search, limit }: AccountQuery): Promise<PortalAccount[]> {
     const { rows } = await this.pool.query<AccountRow>(`
       SELECT e.portal_user_id, e.first_name, e.last_name, array_agg(DISTINCT r.code) AS roles
         FROM employees e
         JOIN employee_roles er ON er.employee_id = e.id
         JOIN roles r ON r.id = er.role_id
        WHERE e.portal_user_id IS NOT NULL
+         AND (${ACCOUNT_SEARCH_PREDICATE})
        GROUP BY e.id, e.portal_user_id, e.first_name, e.last_name
-       ORDER BY e.first_name, e.last_name`);
+       ORDER BY e.first_name, e.last_name
+       LIMIT $2`, [search, limit]);
 
     return rows.map((row) => ({
       portalUserId: row.portal_user_id,
@@ -71,6 +101,17 @@ export class PostgresPortalSessionRepository implements PortalSessionRepository 
       roles: row.roles,
       primaryRoleLabel: primaryRoleLabel(row.roles)
     }));
+  }
+
+  /** How many accounts the same filter matches, so the screen can say the list is truncated. */
+  async countAccounts(search: string): Promise<number> {
+    const { rows } = await this.pool.query<{ total: string }>(`
+      SELECT count(DISTINCT e.id) AS total
+        FROM employees e
+        JOIN employee_roles er ON er.employee_id = e.id
+       WHERE e.portal_user_id IS NOT NULL
+         AND (${ACCOUNT_SEARCH_PREDICATE})`, [search]);
+    return Number(rows[0]?.total ?? 0);
   }
 
   /**

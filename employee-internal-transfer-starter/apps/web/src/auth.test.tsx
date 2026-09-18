@@ -12,6 +12,17 @@ const ACCOUNTS: PortalAccount[] = [
   { portalUserId: 'local-super-admin', displayName: 'Priya Nair', roles: ['SUPER_ADMIN'], primaryRoleLabel: 'Super Administrator' }
 ];
 
+/**
+ * The sign-in list is searched on the server, so the stub filters the way the API does and reports
+ * the total — which is what lets the screen say a list is truncated.
+ */
+const accountPage = (search = '') => {
+  const matches = ACCOUNTS.filter((account) =>
+    account.displayName.toLowerCase().includes(search.toLowerCase())
+  );
+  return Promise.resolve({ accounts: matches, total: matches.length, truncated: false });
+};
+
 const employee: SignedInUser = {
   portalUserId: 'local-employee',
   displayName: 'Asha Rao',
@@ -44,7 +55,7 @@ function withSession(
 describe('portal-authentication.T14 sign-in screen', () => {
   // portal-authentication.TC-UI-02
   it('lists each selectable portal user with their role', async () => {
-    withSession(<LoginPage loadAccounts={() => Promise.resolve(ACCOUNTS)} />);
+    withSession(<LoginPage searchAccounts={accountPage} />);
 
     await userEvent.click(await screen.findByRole('combobox', { name: /portal user/i }));
 
@@ -56,7 +67,7 @@ describe('portal-authentication.T14 sign-in screen', () => {
   // portal-authentication.TC-UI-03
   it('does not sign in until a portal user is chosen', async () => {
     const signIn = vi.fn().mockResolvedValue(employee);
-    withSession(<LoginPage loadAccounts={() => Promise.resolve(ACCOUNTS)} />, { signIn });
+    withSession(<LoginPage searchAccounts={accountPage} />, { signIn });
 
     const button = await screen.findByRole('button', { name: /^sign in$/i });
     expect(button).toBeDisabled();
@@ -66,7 +77,7 @@ describe('portal-authentication.T14 sign-in screen', () => {
   });
 
   it('shows the roles of the chosen portal user before signing in', async () => {
-    withSession(<LoginPage loadAccounts={() => Promise.resolve(ACCOUNTS)} />);
+    withSession(<LoginPage searchAccounts={accountPage} />);
 
     await userEvent.click(await screen.findByRole('combobox', { name: /portal user/i }));
     await userEvent.click(await screen.findByRole('option', { name: /priya nair/i }));
@@ -77,7 +88,7 @@ describe('portal-authentication.T14 sign-in screen', () => {
   // portal-authentication.TC-UI-06
   it('reports a controlled failure when portal users cannot be loaded', async () => {
     withSession(
-      <LoginPage loadAccounts={() => Promise.reject(new Error('pg connection refused'))} />
+      <LoginPage searchAccounts={() => Promise.reject(new Error('pg connection refused'))} />
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/portal users could not be loaded/i);
@@ -143,12 +154,16 @@ describe('portal-authentication.T14 session state', () => {
 
 describe('portal-authentication.T15 role mapping', () => {
   // portal-authentication.UT27 / UT28 / UT29
+  // Every recognised role also reaches 'people': the employee-details screen shows the viewer their
+  // own organisational mapping, and the server decides whose other records they may open.
   it.each([
-    [['EMPLOYEE'], ['request', 'progress']],
-    [['MANAGER'], ['approvals']],
-    [['HR'], ['approvals']],
-    [['SUPER_ADMIN'], ['import']],
-    [['EMPLOYEE', 'MANAGER'], ['request', 'progress', 'approvals']]
+    [['EMPLOYEE'], ['request', 'progress', 'people']],
+    [['MANAGER'], ['approvals', 'people']],
+    [['HR'], ['approvals', 'people']],
+    [['HRVP'], ['approvals', 'people']],
+    [['CRO'], ['approvals', 'people']],
+    [['SUPER_ADMIN'], ['import', 'people']],
+    [['EMPLOYEE', 'MANAGER'], ['request', 'progress', 'approvals', 'people']]
   ])('maps roles %j to screens %j', (roles, expected) => {
     expect(navigationFor(roles).map((item) => item.view)).toEqual(expected);
   });
@@ -163,5 +178,8 @@ describe('portal-authentication.T15 role mapping', () => {
     expect(primaryRoleLabel(['EMPLOYEE', 'HR'])).toBe('Human Resources');
     expect(primaryRoleLabel(['SUPER_ADMIN'])).toBe('Super Administrator');
     expect(primaryRoleLabel(['EMPLOYEE'])).toBe('Employee');
+    expect(primaryRoleLabel(['EMPLOYEE', 'HRVP'])).toBe('HR Vice President');
+    expect(primaryRoleLabel(['CRO'])).toBe('Chief Resourcing Officer');
   });
 });
+

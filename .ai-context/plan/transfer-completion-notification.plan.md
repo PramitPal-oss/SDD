@@ -1020,3 +1020,66 @@ Requires the existing approved notification provider/mechanism or an explicitly 
 24. Generate `transfer-completion-notification.tasks.md`.
 
 ---
+
+---
+
+# Revision R2 — Stakeholder Access to the Confirmation (2026-09-18)
+
+Derived from .ai-context/specs/transfer-completion-notification.spec.md v1.2.
+
+## What changed
+
+The completion confirmation is readable by the subject employee **and** by that employee's own
+organisational stakeholders — Reporting Manager, Assigned HR, department HR Vice President and an
+organisation-level authority — and by nobody else (BR-034, BUS-RULE-030).
+
+Nothing about **when** a confirmation exists changes. A notification remains a consequence of a
+committed COMPLETED state and can never produce one; the status and the outstanding-activity count
+must still both agree; the unique (transfer_request_id, event_type) constraint still makes
+reprocessing idempotent; and a notification failure still never reverts a completed transfer.
+
+## Access delta
+
+`	ext
+findByRequestIdWithRelations(requestId)
+   → the transfer  +  the subject employee's EmployeeRelationFacts
+                      (one query, joining employee_org_assignments)
+findViewerByPortalUserId(portalUserId)
+   → the viewer's employeeId and roles
+
+service: resolveAccessBasis(viewer, facts)
+   → a basis  → assertCompleted(...) → confirmation, with accessBasis
+   → null     → 403
+`
+
+indOwnedByRequestId and equestExists are removed. They existed to distinguish "not yours" from
+"does not exist" after an ownership lookup missed; the shared decision answers both questions
+directly, so keeping them would have left two descriptions of one rule.
+
+### Authorisation precedes the completion check
+
+This ordering is the security-relevant part of the change. Deciding authorisation **before**
+evaluating completion means an unauthorised caller receives 403 and cannot learn from a 409
+whether the transfer completed. v1.1 could not leak this because only the owner ever got past the
+ownership lookup; with a wider stakeholder set the ordering has to be explicit, and a test asserts
+it.
+
+## Contract delta
+
+ccessBasis is added to the API01 response. API02 — the operational notification endpoint — is
+unchanged: it remains a privileged system action behind 	ransfer.orchestrate, and the
+organisation-level authority does not hold that permission.
+
+## Failure handling delta
+
+| Condition | Response |
+|---|---|
+| Viewer has no relationship with the subject | 403; no confirmation content |
+| Viewer has no relationship and the transfer is incomplete | 403, never 409 |
+| Request does not exist | 404 |
+| Transfer not completed, viewer authorised | 409, unchanged |
+
+## Testing delta
+
+RED-first coverage for: each stakeholder basis returning the confirmation with the correct basis; an
+unrelated viewer refused with no content; and the 403-before-409 ordering.

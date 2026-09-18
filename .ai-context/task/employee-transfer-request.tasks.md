@@ -335,3 +335,128 @@ The following items from the specification must not be silently decided by an im
 10. Behaviour when organisational reference data changes after submission.
 
 Tasks affected by an unresolved decision must remain **Not Started** or be marked **Blocked** until the corresponding business decision is approved.
+
+---
+
+# Revision R2 — Same-Assignment Prevention and Approval Routing (2026-09-18)
+
+Derived from employee-transfer-request.spec.md v1.2 and
+employee-transfer-request.plan.md "Revision R2".
+
+## employee-transfer-request.T14 — Employee context carries the full organisational mapping
+
+**Objective**
+
+Read the employee's complete organisational mapping, including Assigned HR and HRVP and their own
+portal roles, in one query.
+
+**Scope**
+
+indEmployeeByPortalUserId reads employee_org_assignments and aggregates the employee's roles in
+the same statement. EmployeeContext gains hrEmployeeId, hrvpEmployeeId and oles.
+
+- **Acceptance Mapping** — AC15, AC16
+- **Spec Test Mapping** — UT17
+- **Done when** one round trip yields the department, location, job position, manager, Assigned HR,
+  HRVP and roles.
+
+## employee-transfer-request.T15 — Current assignment on the options contract
+
+**Objective**
+
+Let the form apply the same-assignment rule before submission.
+
+**Scope**
+
+GET /options returns currentAssignment { departmentId, locationId, jobPositionId }. It exposes
+only the employee's own assignment and carries no authorisation weight.
+
+- **Acceptance Mapping** — AC13
+- **Spec Test Mapping** — UT14
+
+## employee-transfer-request.T16 — Same-assignment prevention, server side
+
+**Objective**
+
+Refuse a request that changes nothing.
+
+**Scope**
+
+Immediately after payload parsing and before any reference lookup, refuse with
+400 UNCHANGED_ASSIGNMENT when the proposed department, location **and** job position all match the
+employee's current assignment. Name all three fields, because changing any one corrects the request.
+
+- **Acceptance Mapping** — AC13, AC14
+- **Spec Test Mapping** — UT15, UT16
+- **Done when** the unchanged case is refused before persistence is consulted, and each
+  single-dimension change is accepted.
+
+## employee-transfer-request.T17 — Same-assignment prevention, database
+
+**Objective**
+
+Make the rule a data-integrity invariant, not only an input rule.
+
+**Scope**
+
+	ransfer_request_assignment_must_change on employee_transfer_requests, added NOT VALID so an
+existing demo row is not rewritten while every new and updated row is checked.
+
+- **Acceptance Mapping** — AC13
+- **Done when** an INSERT whose proposed values equal its current values is refused by PostgreSQL.
+
+## employee-transfer-request.T18 — Same-assignment prevention, form
+
+**Objective**
+
+Tell the employee before they submit.
+
+**Scope**
+
+Derive the unchanged state from currentAssignment, show an explanation, and disable submission.
+Clear it as soon as one dimension changes. Behave correctly when currentAssignment is absent: the
+client check simply cannot fire, and the server's refusal is reported.
+
+- **Acceptance Mapping** — AC13, AC14
+- **Spec Test Mapping** — UT19, UT20, UT21
+
+## employee-transfer-request.T19 — Approval route determination and approver snapshot
+
+**Objective**
+
+Fix the approval chain and its approvers at submission.
+
+**Scope**
+
+- Classify the route with outeForSubjectRoles from the **subject's** roles, imported from
+  	ransfer-approval so the classification and the stage table stay together.
+- Persist pproval_route, current_hr_employee_id and current_hrvp_employee_id alongside the
+  existing manager snapshot.
+- Report pprovalRoute on the creation response.
+
+- **Acceptance Mapping** — AC15, AC16
+- **Spec Test Mapping** — UT17
+- **Done when** each role combination records the expected route, including HR+MANAGER resolving to
+  HR_TRANSFER, and a later role grant does not re-route an existing request.
+
+## employee-transfer-request.T20 — Approver availability at submission
+
+**Objective**
+
+Refuse a request whose route has no reachable approver, rather than stalling it.
+
+**Scope**
+
+Refuse with 409 APPROVER_UNAVAILABLE when a route with a manager stage has no Reporting Manager, a
+route with an HR stage has no Assigned HR or HRVP other than the employee themselves, or an
+escalated route has no organisation-level authority. Name what is missing and nothing more.
+
+- **Acceptance Mapping** — AC16
+- **Spec Test Mapping** — UT18
+- **Done when** each missing approver is refused, an employee who is their own department's HR falls
+  back to the HRVP, and the employee's single active-request slot is left free.
+
+## Unchanged by R2
+
+Identity from the session, payload validation, reference revalidation at submission, the
+one-active-request rule and the atomic insert. Their tests remain green.

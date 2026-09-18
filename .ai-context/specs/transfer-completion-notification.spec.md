@@ -6,7 +6,19 @@
 
 ## Status
 
-Approved v1.1 — Gate 1 decisions resolved 2026-09-16
+Approved v1.2 — stakeholder access to the completion confirmation added 2026-09-18
+(v1.1: Gate 1 decisions resolved 2026-09-16)
+
+### v1.2 revision summary
+
+BRD R2 (BR-034, BUS-RULE-030) requires an employee's Reporting Manager, Assigned HR, department HR
+Vice President and an organisation-level authority to be able to reach that employee's protected
+transfer information, and requires every other user to be refused.
+
+The completion confirmation is one such surface. AC9 is restated and AC12 is added; the confirmation
+now reports the relationship that permitted the read. Nothing about *when* a confirmation exists
+changes: a notification remains a consequence of a committed `COMPLETED` state and can never
+produce one.
 
 ## Linked BRD
 
@@ -113,7 +125,8 @@ Returns completion confirmation information for an authorised employee.
     "role": "string",
     "effectiveDate": "YYYY-MM-DD"
   },
-  "completedAt": "ISO-8601 timestamp"
+  "completedAt": "ISO-8601 timestamp",
+  "accessBasis": "SELF"
 }
 ```
 
@@ -122,9 +135,15 @@ Returns completion confirmation information for an authorised employee.
 | Code | Condition | Response Body |
 |---|---|---|
 | `401` | User is not authenticated | `{ "message": "Authentication required" }` |
-| `403` | User is not authorised to view this transfer confirmation | `{ "message": "You are not authorised to view this transfer confirmation" }` |
+| `403` | User has no organisational relationship with the employee the transfer belongs to | `{ "message": "You are not authorised to view this transfer confirmation" }` |
 | `404` | Transfer request does not exist | `{ "message": "Transfer request not found" }` |
 | `409` | Transfer has not yet completed | `{ "message": "Transfer is not yet completed" }` |
+
+`accessBasis` — added in v1.2 — is the relationship that permitted the read: `SELF`, `MANAGER`,
+`HR`, `HRVP` or `CRO` (`employee-data-access-control` FR8).
+
+The authorisation decision is taken **before** the completion state is evaluated, so an
+unauthorised caller receives `403` and never learns from a `409` whether the transfer completed.
 
 ---
 
@@ -230,12 +249,32 @@ This contract represents the required behaviour only. Whether implementation ult
 
 ---
 
-## transfer-completion-notification.AC9 — Employee cannot view another employee's confirmation
+## transfer-completion-notification.AC9 — An unrelated user cannot view a confirmation
 
-**Given** an authenticated employee attempts to access completion confirmation belonging to another employee's transfer request,  
-**When** the request is processed,  
-**Then** access shall be denied  
-**And** no transfer confirmation information shall be exposed.
+**Given** an authenticated user with no organisational relationship to the employee a transfer
+request belongs to,
+**When** the confirmation request is processed,
+**Then** access shall be denied
+**And** no transfer confirmation information shall be exposed
+**And** the denial shall occur before the transfer's completion state is evaluated, so the caller
+cannot learn from the response whether the transfer completed.
+
+Restated in v1.2. v1.1 stated this as "an employee cannot view another employee's confirmation". No
+employee gains access to another employee's confirmation; the rule is now expressed in terms of the
+relationship, because the stakeholders in AC12 legitimately can view it (BRD §17.2 CR-008).
+
+---
+
+## transfer-completion-notification.AC12 — The employee's own stakeholders can view the confirmation — v1.2
+
+**Given** a completed transfer request belonging to an employee,
+**When** that employee, their Reporting Manager, their Assigned HR, the HR Vice President of their
+department, or an organisation-level authority requests the confirmation,
+**Then** the system shall return it
+**And** shall state the relationship that permitted the read.
+
+The rule, and the full set of positive and negative cases, is specified in
+`employee-data-access-control.spec.md`. This acceptance criterion binds the confirmation to it.
 
 ---
 
@@ -273,7 +312,9 @@ This contract represents the required behaviour only. Whether implementation ult
 | `transfer-completion-notification.UT07` | AC6 | Rejected transfer requests completion confirmation | Confirmation is not generated |
 | `transfer-completion-notification.UT08` | AC7 | Required Payroll activity has failed | Completion is not generated |
 | `transfer-completion-notification.UT09` | AC8 | Facilities is `NOT_REQUIRED` and all required activities complete | Transfer can become `COMPLETED` |
-| `transfer-completion-notification.UT10` | AC9 | Employee accesses another employee's confirmation | Access is denied |
+| `transfer-completion-notification.UT10` | AC9 | An unrelated employee accesses a confirmation | Access is denied; no confirmation information exposed |
+| `transfer-completion-notification.UT15` | AC12 | Reporting Manager, Assigned HR and organisation-level authority each request the confirmation | `200` each, with the correct access basis |
+| `transfer-completion-notification.UT16` | AC9 | An unrelated viewer requests the confirmation of a transfer that has not completed | `403`, not `409`: the refusal precedes the completion check |
 | `transfer-completion-notification.UT11` | AC10 | Completion operation is processed twice | Existing completion remains valid without contradictory state |
 | `transfer-completion-notification.UT12` | AC11 | Transfer completion is recorded | Request ID and completion timestamp are retained |
 | `transfer-completion-notification.UT13` | AC2 | Required activity is `NOT_STARTED` | Transfer remains incomplete |

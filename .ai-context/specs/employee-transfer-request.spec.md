@@ -6,7 +6,39 @@
 
 ## Status
 
-Approved v1.1 — Gate 1 decisions resolved 2026-09-16
+Approved v1.3 — the employee's current details added to the options contract 2026-09-18
+(v1.2: same-assignment prevention and approval-route determination, 2026-09-18;
+v1.1: Gate 1 decisions resolved, 2026-09-16)
+
+### v1.3 revision summary
+
+`currentAssignment` on API01 gained the employee's own name, employee ID, employment status and the
+**names** of their current location, department, role, reporting manager and assigned HR / HRVP.
+
+v1.2 returned identifiers only, which was enough to refuse an unchanged request but not enough to
+*show* the employee anything. The form said "your current role details are taken from your employee
+record" without displaying them, leaving the employee to select a destination with no view of where
+they were starting. BR-030 requires the mapping to be visible wherever employee details are
+applicable. AC17 and AC18 cover this.
+
+Nothing about submission, validation or routing changes.
+
+### v1.2 revision summary
+
+BRD R2 adds two things to request submission:
+
+1. **BR-032 / BUS-RULE-027** — a request whose proposed Location, Department **and** Role are all
+   unchanged is not a transfer and must be refused. Business rule BR8, acceptance criteria AC13 and
+   AC14, and a `currentAssignment` addition to API01 cover this.
+2. **BUS-RULE-031** — the approval route is determined from the transferring employee's own roles
+   and is fixed at submission, together with a snapshot of the approvers that route will ask.
+   Business rules BR9 and BR10, and acceptance criteria AC15 and AC16, cover this.
+
+Gate 1 decisions 4 to 6 of v1.1 — same department with a different location or role is allowed, and
+no combination constraints — **stand unchanged**. Only the case where all three dimensions are
+unchanged is refused (BRD §17.2 CR-007).
+
+Nothing else about request creation changes.
 
 ## Linked BRD
 
@@ -155,6 +187,73 @@ Subsequent state transitions are owned by the Transfer Approval Workflow specifi
 
 ---
 
+## BR8 — The Assignment Must Change — v1.2
+
+A transfer request must change at least one of:
+
+- proposed location,
+- proposed department / business unit,
+- proposed role / job position.
+
+A request in which all three are identical to the employee's current assignment shall be refused.
+
+Changing any single one of the three remains a valid transfer request; v1.1 Gate 1 decisions 4 to 6
+are unaffected.
+
+The rule shall be enforced:
+
+1. by the submission interface, so the employee is told before submitting;
+2. by the server, so the interface is not the control;
+3. by a database constraint, so no other writer can create a transfer that changes nothing.
+
+Derived from BR-032 and BUS-RULE-027.
+
+---
+
+## BR9 — Approval Route Determination — v1.2
+
+The approval route of a request shall be determined from the organisational roles of the **employee
+being transferred**, never from who is acting, and shall be fixed when the request is created.
+
+| The employee holds | Route |
+|---|---|
+| `HR` or `HRVP` | `HR_TRANSFER` |
+| `MANAGER` (and not HR) | `MANAGER_TRANSFER` |
+| neither | `STANDARD` |
+
+The stages of each route are owned by `transfer-approval-workflow.spec.md`.
+
+A role granted to the employee after submission shall not re-route an in-flight request.
+
+Derived from BR-033 and BUS-RULE-031.
+
+---
+
+## BR10 — Approver Snapshot and Availability — v1.2
+
+The request shall record, at submission, the approvers its route will ask:
+
+- the employee's Reporting Manager (already recorded by BR5);
+- the employee's Assigned HR;
+- the HR Vice President of the employee's department.
+
+**Rationale.** The department HR mapping is mutable by design. Without the snapshot, re-mapping a
+department's HR would move every in-flight request to a different approver and the approval history
+would no longer explain why a particular person was asked. This is the same reasoning as BR5.
+
+Where the applicable route has no reachable approver — no Reporting Manager for a route with a
+manager stage, no Assigned HR or HRVP for a route with an HR stage, or no organisation-level
+authority for an escalated route — the request shall be **refused at submission** rather than
+created and left awaiting an approver who does not exist.
+
+An employee who is their own department's Assigned HR is not a reachable HR approver for their own
+transfer, because an employee never approves their own request; the HRVP is then the reachable
+approver (BRD AS-018).
+
+Derived from BRD AS-017 and §17.3 PDD-010.
+
+---
+
 # API Contract
 
 ## employee-transfer-request.API01 — `GET /api/v1/internal-transfers/options`
@@ -182,9 +281,37 @@ Returns the organisational reference data required to create an Internal Transfe
       "id": "role-001",
       "name": "Senior Software Engineer"
     }
-  ]
+  ],
+  "currentAssignment": {
+    "departmentId": "dept-001",
+    "locationId": "loc-001",
+    "jobPositionId": "role-001",
+    "employeeId": "E005",
+    "employeeName": "Pramit Pal",
+    "departmentName": "Research & Development",
+    "locationName": "Kolkata",
+    "jobPositionName": "Software Engineer",
+    "reportingManagerName": "Aditya Saha",
+    "assignedHrName": "Ankita Dutta",
+    "assignedHrvpName": "Sanjana Ghosh",
+    "employmentStatus": "ACTIVE"
+  }
 }
 ```
+
+`currentAssignment` — added in v1.2 — serves two purposes.
+
+The **identifiers** let the form tell the employee that an unchanged selection is not a transfer
+before they submit it (BR8). That is a convenience for the interface and never the control: the
+server applies BR8 again on submission, and a database constraint after that.
+
+The **names and relationships** — added in v1.3 — let the form show the employee the details they
+are transferring *from*: their current location, department and role, their reporting manager and
+their assigned HR / HRVP. BR-030 requires the organisational mapping to be visible wherever employee
+details are applicable, and the transfer form is the place it matters most.
+
+All of it describes the signed-in employee's own record, which they are entitled to see under
+`employee-data-access-control` AC1, so no additional authorisation applies.
 
 ### Exceptions
 
@@ -222,10 +349,14 @@ Employee ID is deliberately not accepted in the request payload.
 {
   "requestId": "TRF-000001",
   "status": "Submitted",
+  "approvalRoute": "STANDARD",
   "submittedAt": "2026-08-24T11:00:00Z",
   "message": "Internal transfer request submitted successfully"
 }
 ```
+
+`approvalRoute` — added in v1.2 — is the route determined by BR9: `STANDARD`, `MANAGER_TRANSFER` or
+`HR_TRANSFER`. It is reported so the employee can see which approval chain their request entered.
 
 ### Validation Failure — `400 Bad Request`
 
@@ -242,6 +373,22 @@ Employee ID is deliberately not accepted in the request payload.
 }
 ```
 
+### Unchanged Assignment — `400 Bad Request` — v1.2
+
+```json
+{
+  "code": "UNCHANGED_ASSIGNMENT",
+  "message": "A transfer must change at least one of location, department or role or job position",
+  "errors": [
+    { "field": "proposedDepartmentId", "message": "A transfer must change at least one of location, department or role or job position" },
+    { "field": "proposedLocationId", "message": "A transfer must change at least one of location, department or role or job position" },
+    { "field": "proposedJobPositionId", "message": "A transfer must change at least one of location, department or role or job position" }
+  ]
+}
+```
+
+All three fields are named because any one of them is sufficient to correct the request.
+
 ### Active Request Conflict — `409 Conflict`
 
 ```json
@@ -251,15 +398,29 @@ Employee ID is deliberately not accepted in the request payload.
 }
 ```
 
+### No Reachable Approver — `409 Conflict` — v1.2
+
+```json
+{
+  "code": "APPROVER_UNAVAILABLE",
+  "message": "Your organisational mapping is incomplete: no assigned HR is assigned. Contact employee data administration."
+}
+```
+
+Returned when the route determined by BR9 has no reachable approver (BR10). The message names what
+is missing so the employee knows who to contact, and nothing more.
+
 ### Exceptions
 
 | Code | Condition | Expected Response |
 |---|---|---|
 | 400 | Required data missing or invalid | Field-level validation errors |
+| 400 | Proposed location, department and role are all unchanged | `UNCHANGED_ASSIGNMENT` with all three fields named |
 | 401 | Employee is not authenticated | Authentication error |
 | 403 | Employee is not eligible/authorised to initiate transfer | Authorisation error |
 | 404 | Selected organisational reference does not exist | Reference validation error |
 | 409 | Employee already has an active transfer request | Active-request conflict |
+| 409 | The applicable approval route has no reachable approver | `APPROVER_UNAVAILABLE` |
 | 500 | Unexpected request-creation failure | Safe generic server error |
 
 ---
@@ -362,6 +523,80 @@ Employee ID is deliberately not accepted in the request payload.
 
 ---
 
+## employee-transfer-request.AC13 — Prevent Same-Assignment Transfer — v1.2
+
+**Given** an employee whose current assignment is a particular location, department and role
+**When** the employee submits a request whose proposed location, department and role are all
+identical to that assignment
+**Then** the system shall reject the request
+**And** shall not create a transfer record
+**And** shall identify every field the employee may change to correct it.
+
+---
+
+## employee-transfer-request.AC14 — A Single Changed Dimension Is a Valid Transfer — v1.2
+
+**Given** an employee submitting a transfer request
+**When** the proposed location, or the proposed department, or the proposed role differs from the
+current assignment while the other two are unchanged
+**Then** the system shall accept the request.
+
+This preserves v1.1 Gate 1 decisions 4 to 6.
+
+---
+
+## employee-transfer-request.AC15 — Approval Route Recorded at Submission — v1.2
+
+**Given** an employee submitting a valid transfer request
+**When** the request is created
+**Then** the system shall record the approval route determined from that employee's own
+organisational roles
+**And** the route shall not change if the employee's roles change afterwards.
+
+---
+
+## employee-transfer-request.AC16 — Approver Snapshot and Availability — v1.2
+
+**Given** an employee submitting a valid transfer request
+**When** the request is created
+**Then** the system shall record the Reporting Manager, the Assigned HR and the department HR Vice
+President as they stood at submission.
+
+**Given** an employee whose applicable route has no reachable approver
+**When** the employee submits a request
+**Then** the system shall refuse the submission
+**And** shall not create a transfer record, so the employee's single active-request slot remains
+free.
+
+---
+
+## employee-transfer-request.AC17 — Current details visible on the form — v1.3
+
+**Given** an authenticated employee opening the Internal Transfer Request form
+**When** the form loads
+**Then** the employee shall see their own Employee ID, name and employment status
+**And** their current Location, Department / Business Unit and Role / Designation
+**And** their Reporting Manager and Assigned HR / HRVP
+**And** a relationship that is not assigned shall be stated rather than rendered blank.
+
+Derived from BR-029 and BR-030. This is the assignment the employee is choosing to change **from**,
+so showing it is what makes the proposed selection meaningful.
+
+---
+
+## employee-transfer-request.AC18 — Every selection control is searchable — v1.3
+
+**Given** the Internal Transfer Request form
+**When** the employee types into the proposed department, location or role control
+**Then** the control shall filter to matching entries.
+
+**Given** the effective-date control
+**When** the employee opens it
+**Then** a calendar shall be presented
+**And** a date may also be typed, so a date far from today does not require navigating months.
+
+---
+
 # Spec-Derived Unit Test Cases
 
 | Test ID | Maps to AC | Scenario | Expected |
@@ -379,6 +614,14 @@ Employee ID is deliberately not accepted in the request payload.
 | employee-transfer-request.UT11 | AC10 | Valid request creation completes | Status is `Submitted` |
 | employee-transfer-request.UT12 | AC11 | Employee master data changes after submission | Submitted request retains original organisational snapshot |
 | employee-transfer-request.UT13 | AC12 | Persistence fails during request creation | No partial transfer request remains |
+| employee-transfer-request.UT14 | AC13 | API01 is loaded | The employee's current assignment is returned alongside the options |
+| employee-transfer-request.UT15 | AC13 | Location, department and role all match the current assignment | `400 UNCHANGED_ASSIGNMENT`; nothing created; all three fields named |
+| employee-transfer-request.UT16 | AC14 | Exactly one of location, department or role changes | Request accepted |
+| employee-transfer-request.UT17 | AC15 | Employee holding `EMPLOYEE`, `MANAGER`, `HR`, `HRVP` submits | Route recorded as `STANDARD`, `MANAGER_TRANSFER`, `HR_TRANSFER`, `HR_TRANSFER` respectively |
+| employee-transfer-request.UT18 | AC16 | The applicable route has no reachable manager, HR or organisation-level authority | `409 APPROVER_UNAVAILABLE`; nothing created |
+| employee-transfer-request.UT19 | AC13 | Form selection matches the current assignment | Submission disabled with an explanation; no request sent |
+| employee-transfer-request.UT20 | AC14 | The employee then changes one dimension in the form | The warning clears and submission is enabled |
+| employee-transfer-request.UT21 | AC13 | The server refuses an unchanged assignment the form did not catch | The refusal is reported to the employee |
 
 ---
 
@@ -461,6 +704,30 @@ Approved for implementation on 2026-09-16. Each decision records the business so
 9. **Transfer reason length.** Maximum 1000 characters. Chosen as a safe bounded input limit for untrusted free text; no business limit was specified.
 10. **Reference data changing after submission.** The submitted request retains its organisational snapshot (AC11) and is unaffected. Proposed references are revalidated only at submission time.
 
+Added 2026-09-18 for v1.2:
+
+11. **Same-assignment prevention scope.** All three of location, department and role must be
+    unchanged for the request to be refused. Decisions 4 to 6 above are unaffected: changing any one
+    dimension is a valid transfer. Derived from BR-032 / BUS-RULE-027, and reconciled with decisions
+    4 to 6 in BRD §17.2 CR-007.
+12. **Where the same-assignment rule is enforced.** All three of interface, server and database.
+    The rule is a data-integrity invariant, not only an input rule: a future importer, migration or
+    fix script must not be able to create a transfer that changes nothing (ADR-0003 D5).
+13. **`UNCHANGED_ASSIGNMENT` is a `400`, not a `409`.** It is a property of the submitted payload
+    relative to the employee's own record, which is what `400` means here. `409` is reserved for a
+    conflict with existing state, as it is for `ACTIVE_TRANSFER_EXISTS`.
+14. **Route determination is by subject, not actor.** Derived from BUS-RULE-031. The employee cannot
+    influence their own route beyond the roles they already hold, and cannot influence their
+    approvers at all.
+15. **Route is immutable after submission.** A role granted later does not re-route an in-flight
+    request, for the same reason the organisational snapshot exists (AC11).
+16. **A route with no reachable approver is refused at submission** with `409 APPROVER_UNAVAILABLE`
+    (BR10, BRD §17.3 PDD-010). Accepting it would consume the employee's one active-request slot
+    and stall invisibly.
+17. **`currentAssignment` on API01.** Added so the form can apply BR8 before submission. It exposes
+    only identifiers the employee is already entitled to see — their own assignment — and is not an
+    authorisation-bearing field.
+
 ### API contract reconciliation
 
 The internal-transfer feature specifications were authored with two different base paths (`/api/v1/internal-transfers` here, `/api/internal-transfer/requests` in the approval, orchestration, status-tracking and completion specs). Gate 1 resolves this in favour of the portal's existing versioned convention already in production use by `employee-data-import` (`/api/v1/...`).
@@ -484,3 +751,8 @@ The public `requestId` used in API paths and payloads is the human-readable requ
 | Submit request | AC9, AC10 |
 | Employee identity and request integrity | AC8, AC11, AC12 |
 | Prevent conflicting active journey | AC7 |
+| BR-032 Same-assignment prevention (R2) | AC13, AC14 |
+| BR-033 Role-dependent approval routes (R2) | AC15 |
+| BUS-RULE-027 Assignment must change (R2) | AC13, AC14 |
+| BUS-RULE-031 Route fixed at submission (R2) | AC15, AC16 |
+| BRD AS-017 An escalated route has a reachable approver (R2) | AC16 |

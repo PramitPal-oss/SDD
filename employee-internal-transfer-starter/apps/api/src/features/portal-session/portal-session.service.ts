@@ -12,11 +12,35 @@ interface Dependencies {
   sessionTtlHours: number;
 }
 
+/** Hard ceiling on one page of sign-in accounts, whatever the caller asks for. */
+export const MAX_ACCOUNT_RESULTS = 50;
+export const DEFAULT_ACCOUNT_RESULTS = 20;
+
+export interface AccountSearchResult {
+  accounts: PortalAccount[];
+  /** How many accounts the filter matches in total, so the screen can say the list is truncated. */
+  total: number;
+  truncated: boolean;
+}
+
 export class PortalSessionService {
   constructor(private readonly deps: Dependencies) {}
 
-  listAccounts(): Promise<PortalAccount[]> {
-    return this.deps.repository.listAccounts();
+  /**
+   * Searches the portal users offered on the sign-in screen.
+   *
+   * Bounded in SQL rather than in the browser: after an employee import the portal holds hundreds
+   * of sign-in accounts, and this endpoint is reachable before sign-in, so it must never hand out
+   * the whole directory in one response.
+   */
+  async searchAccounts(search: string, limit: number): Promise<AccountSearchResult> {
+    const trimmed = search.trim();
+    const bounded = Math.min(Math.max(Math.trunc(limit) || 0, 1), MAX_ACCOUNT_RESULTS);
+    const [accounts, total] = await Promise.all([
+      this.deps.repository.listAccounts({ search: trimmed, limit: bounded }),
+      this.deps.repository.countAccounts(trimmed)
+    ]);
+    return { accounts, total, truncated: total > accounts.length };
   }
 
   /**

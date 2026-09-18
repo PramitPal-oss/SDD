@@ -7,16 +7,34 @@ import type { StatusRepository } from './features/transfer-status/transfer-statu
 import { requirePortalIdentity } from './middleware/portalAuth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
+/**
+ * The subject of every request in this suite is Pramit: employee `emp-1`, portal user
+ * `portal-employee`, managed by `mgr-1`, with `hr-1` as assigned HR and `vp-1` as department HRVP.
+ */
+const relations = {
+  employeeId: 'emp-1',
+  portalUserId: 'portal-employee',
+  managerEmployeeId: 'mgr-1',
+  hrEmployeeId: 'hr-1',
+  hrvpEmployeeId: 'vp-1'
+};
+
 function buildRepository(overrides: Partial<StatusRepository> = {}): StatusRepository {
   return {
-    findOwnedStatusSource: jest.fn<StatusRepository['findOwnedStatusSource']>().mockResolvedValue({
-      requestId: 'TRF-000001',
-      status: 'PENDING_HR_APPROVAL',
-      managerApproved: true,
-      hrApproved: false,
-      activities: []
+    findStatusSource: jest.fn<StatusRepository['findStatusSource']>().mockResolvedValue({
+      source: {
+        requestId: 'TRF-000001',
+        status: 'PENDING_HR_APPROVAL',
+        approvalRoute: 'STANDARD',
+        managerApproved: true,
+        hrApproved: false,
+        croApproved: false,
+        activities: []
+      },
+      relations
     }),
-    requestExists: jest.fn<StatusRepository['requestExists']>().mockResolvedValue(true),
+    findViewerByPortalUserId: jest.fn<StatusRepository['findViewerByPortalUserId']>()
+      .mockResolvedValue({ employeeId: 'emp-1', roles: ['EMPLOYEE'] }),
     listForEmployee: jest.fn<StatusRepository['listForEmployee']>().mockResolvedValue([{
       requestId: 'TRF-000001',
       proposedDepartment: 'Finance',
@@ -28,6 +46,9 @@ function buildRepository(overrides: Partial<StatusRepository> = {}): StatusRepos
     ...overrides
   } as StatusRepository;
 }
+
+const viewer = (employeeId: string | null, roles: string[]) =>
+  jest.fn<StatusRepository['findViewerByPortalUserId']>().mockResolvedValue({ employeeId, roles });
 
 function testApp(repository: StatusRepository) {
   const app = express();
@@ -44,6 +65,9 @@ function testApp(repository: StatusRepository) {
   app.use(errorHandler);
   return app;
 }
+
+const status = (repository: StatusRepository, user: string, requestId = 'TRF-000001') =>
+  request(testApp(repository)).get(`/api/v1/internal-transfers/${requestId}/status`).set('x-test-user', user);
 
 describe('transfer-status-tracking.API01/API02 contract', () => {
   it('requires authentication on both endpoints', async () => {
@@ -63,36 +87,19 @@ describe('transfer-status-tracking.API01/API02 contract', () => {
   });
 
   it('UT02/UT03 — API01 returns the composed journey view', async () => {
-    const response = await request(testApp(buildRepository()))
-      .get('/api/v1/internal-transfers/TRF-000001/status')
-      .set('x-test-user', 'portal-employee');
+    const response = await status(buildRepository(), 'portal-employee');
     expect(response.status).toBe(200);
     expect(response.body.overallStatus).toBe('PENDING_HR_APPROVAL');
     expect(response.body.stages.length).toBeGreaterThan(0);
     expect(response.body.pendingActions[0].stakeholder).toBe('HR');
-  });
-
-  it('UT12 — denies access to another employee’s request without exposing its content', async () => {
-    const repository = buildRepository({
-      findOwnedStatusSource: jest.fn<StatusRepository['findOwnedStatusSource']>().mockResolvedValue(null),
-      requestExists: jest.fn<StatusRepository['requestExists']>().mockResolvedValue(true)
-    });
-    const response = await request(testApp(repository))
-      .get('/api/v1/internal-transfers/TRF-000002/status')
-      .set('x-test-user', 'portal-intruder');
-    expect(response.status).toBe(403);
-    expect(JSON.stringify(response.body)).not.toMatch(/stages|overallStatus|Finance/);
+    expect(response.body.accessBasis).toBe('SELF');
   });
 
   it('returns 404 when the request does not exist at all', async () => {
     const repository = buildRepository({
-      findOwnedStatusSource: jest.fn<StatusRepository['findOwnedStatusSource']>().mockResolvedValue(null),
-      requestExists: jest.fn<StatusRepository['requestExists']>().mockResolvedValue(false)
+      findStatusSource: jest.fn<StatusRepository['findStatusSource']>().mockResolvedValue(null)
     });
-    const response = await request(testApp(repository))
-      .get('/api/v1/internal-transfers/TRF-999999/status')
-      .set('x-test-user', 'portal-employee');
-    expect(response.status).toBe(404);
+    expect((await status(repository, 'portal-employee', 'TRF-999999')).status).toBe(404);
   });
 
   it('UT13 — the status endpoints never mutate workflow state', async () => {
@@ -101,7 +108,7 @@ describe('transfer-status-tracking.API01/API02 contract', () => {
     await request(app).get('/api/v1/internal-transfers/TRF-000001/status').set('x-test-user', 'portal-employee');
     await request(app).get('/api/v1/internal-transfers/TRF-000001/status').set('x-test-user', 'portal-employee');
     expect(Object.keys(repository)).not.toContain('updateStatus');
-    expect(repository.findOwnedStatusSource).toHaveBeenCalledTimes(2);
+    expect(repository.findStatusSource).toHaveBeenCalledTimes(2);
   });
 
   it('hides internal failure detail behind a safe 500', async () => {
@@ -114,5 +121,55 @@ describe('transfer-status-tracking.API01/API02 contract', () => {
       .set('x-test-user', 'portal-employee');
     expect(response.status).toBe(500);
     expect(JSON.stringify(response.body)).not.toContain('employee_transfer_requests');
+  });
+});
+
+/**
+ * employee-data-access-control — a transfer journey is visible to the employee it belongs to and to
+ * that employee's own organisational stakeholders, and to nobody else.
+ */
+describe('employee-data-access-control.API-level authorization of a transfer journey', () => {
+  it('UT10 — denies an unrelated employee without exposing the journey', async () => {
+    const repository = buildRepository({
+      findViewerByPortalUserId: viewer('stranger-1', ['EMPLOYEE'])
+    });
+    const response = await status(repository, 'portal-intruder');
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(response.body)).not.toMatch(/stages|overallStatus|Finance/);
+  });
+
+  it('denies a manager who does not manage this employee', async () => {
+    const repository = buildRepository({
+      findViewerByPortalUserId: viewer('another-manager', ['EMPLOYEE', 'MANAGER'])
+    });
+    expect((await status(repository, 'portal-other-manager')).status).toBe(403);
+  });
+
+  it('denies an HR user who is not this employee’s assigned HR', async () => {
+    const repository = buildRepository({
+      findViewerByPortalUserId: viewer('hr-elsewhere', ['EMPLOYEE', 'HR'])
+    });
+    expect((await status(repository, 'portal-other-hr')).status).toBe(403);
+  });
+
+  it('denies a portal user with no employee record at all', async () => {
+    const repository = buildRepository({
+      findViewerByPortalUserId: jest.fn<StatusRepository['findViewerByPortalUserId']>().mockResolvedValue(null)
+    });
+    expect((await status(repository, 'portal-ghost')).status).toBe(403);
+  });
+
+  it.each([
+    ['the reporting manager', 'mgr-1', ['EMPLOYEE', 'MANAGER'], 'MANAGER'],
+    ['the assigned HR', 'hr-1', ['EMPLOYEE', 'HR'], 'HR'],
+    ['the department HRVP', 'vp-1', ['EMPLOYEE', 'HRVP'], 'HRVP'],
+    ['the organisation-level authority', 'cro-1', ['CRO'], 'CRO']
+  ])('allows %s and records the basis', async (_who, employeeId, roles, basis) => {
+    const repository = buildRepository({
+      findViewerByPortalUserId: viewer(employeeId, roles as string[])
+    });
+    const response = await status(repository, 'portal-stakeholder');
+    expect(response.status).toBe(200);
+    expect(response.body.accessBasis).toBe(basis);
   });
 });

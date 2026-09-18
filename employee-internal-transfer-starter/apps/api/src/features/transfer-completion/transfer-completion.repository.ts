@@ -50,24 +50,51 @@ function toTransfer(row: CompletionRow): CompletionTransfer {
 export class PostgresCompletionRepository implements CompletionRepository {
   constructor(private readonly pool: Pool) {}
 
-  async findOwnedByRequestId(requestId: string, portalUserId: string): Promise<CompletionTransfer | null> {
-    const result = await this.pool.query<CompletionRow>(
+  async findByRequestIdWithRelations(requestId: string) {
+    const result = await this.pool.query<CompletionRow & {
+      portal_user_id: string | null;
+      manager_employee_id: string | null;
+      hr_employee_id: string | null;
+      hrvp_employee_id: string | null;
+    }>(
       `${COMPLETION_SQL}
-        JOIN employees e ON e.id = r.employee_id
-       WHERE r.request_number = $1 AND e.portal_user_id = $2`,
-      [requestId, portalUserId]
+        JOIN employee_org_assignments o ON o.employee_id = r.employee_id
+       WHERE r.request_number = $1`,
+      [requestId]
     );
-    return result.rows[0] ? toTransfer(result.rows[0]) : null;
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      transfer: toTransfer(row),
+      relations: {
+        employeeId: row.employee_id,
+        portalUserId: row.portal_user_id,
+        managerEmployeeId: row.manager_employee_id,
+        hrEmployeeId: row.hr_employee_id,
+        hrvpEmployeeId: row.hrvp_employee_id
+      }
+    };
+  }
+
+  async findViewerByPortalUserId(portalUserId: string) {
+    const { rows } = await this.pool.query<{ id: string; role_code: string | null }>(
+      `SELECT e.id, r.code AS role_code
+         FROM employees e
+         LEFT JOIN employee_roles er ON er.employee_id = e.id
+         LEFT JOIN roles r ON r.id = er.role_id
+        WHERE e.portal_user_id = $1`,
+      [portalUserId]
+    );
+    if (rows.length === 0) return null;
+    return {
+      employeeId: rows[0].id,
+      roles: rows.map((row) => row.role_code).filter((code): code is string => Boolean(code))
+    };
   }
 
   async findByRequestId(requestId: string): Promise<CompletionTransfer | null> {
     const result = await this.pool.query<CompletionRow>(`${COMPLETION_SQL} WHERE r.request_number = $1`, [requestId]);
     return result.rows[0] ? toTransfer(result.rows[0]) : null;
-  }
-
-  async requestExists(requestId: string): Promise<boolean> {
-    const result = await this.pool.query('SELECT 1 FROM employee_transfer_requests WHERE request_number = $1', [requestId]);
-    return (result.rowCount ?? 0) > 0;
   }
 
   async recordCompletionNotification(internalId: string, recipientEmployeeId: string): Promise<NotificationStatus> {

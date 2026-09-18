@@ -1,5 +1,6 @@
 import { composeStatusView } from './transfer-status.composer.js';
-import type { StatusRepository, StatusView, TransferSummary } from './transfer-status.types.js';
+import { resolveAccessBasis } from '../employee-directory/employee-directory.access.js';
+import type { StakeholderStatusView, StatusRepository, TransferSummary } from './transfer-status.types.js';
 
 export class TransferStatusError extends Error {
   constructor(
@@ -19,14 +20,28 @@ export class TransferStatusService {
     return this.repository.listForEmployee(portalUserId);
   }
 
-  async getStatus(requestId: string, portalUserId: string): Promise<StatusView> {
-    const source = await this.repository.findOwnedStatusSource(requestId, portalUserId);
-    if (source) return composeStatusView(source);
+  /**
+   * A transfer journey is visible to the employee it belongs to and to that employee's own
+   * organisational stakeholders — their reporting manager, their assigned HR or that department's
+   * HRVP, and the organisation-level authority. Every other portal user, including managers and HR
+   * users from elsewhere in the organisation, is refused
+   * (employee-data-access-control.AC4, AC5, AC7).
+   */
+  async getStatus(requestId: string, portalUserId: string): Promise<StakeholderStatusView> {
+    const found = await this.repository.findStatusSource(requestId);
+    if (!found) {
+      throw new TransferStatusError(404, 'NOT_FOUND', 'Transfer request not found');
+    }
 
-    // Distinguish "not yours" from "does not exist" only after ownership fails, never by leaking content.
-    if (await this.repository.requestExists(requestId)) {
+    const viewer = await this.repository.findViewerByPortalUserId(portalUserId);
+    const basis = viewer
+      ? resolveAccessBasis({ ...viewer, portalUserId }, found.relations)
+      : null;
+
+    if (!basis) {
       throw new TransferStatusError(403, 'FORBIDDEN', 'You are not authorised to view this transfer request');
     }
-    throw new TransferStatusError(404, 'NOT_FOUND', 'Transfer request not found');
+
+    return { ...composeStatusView(found.source), accessBasis: basis };
   }
 }
