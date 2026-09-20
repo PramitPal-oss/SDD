@@ -1,6 +1,10 @@
 import { jest } from '@jest/globals';
 import { TransferRequestService } from './features/transfer-request/transfer-request.service.js';
 import { TransferRequestError } from './features/transfer-request/transfer-request.errors.js';
+import {
+  ACTIVE_TRANSFER_STATUSES,
+  TRANSFER_STATUSES
+} from './features/transfer-request/transfer-request.types.js';
 import type { EmployeeContext, TransferRequestRepository } from './features/transfer-request/transfer-request.types.js';
 
 const employee: EmployeeContext = {
@@ -129,6 +133,31 @@ describe('employee-transfer-request.T06/T07/T08 submission rules', () => {
     const repository = buildRepository({
       findActiveRequest: jest.fn<TransferRequestRepository['findActiveRequest']>()
         .mockResolvedValue({ requestId: 'TRF-000001', status: 'PENDING_MANAGER_APPROVAL' })
+    });
+    const service = new TransferRequestService({ repository });
+    await expect(service.submit('portal-user-1', input)).rejects.toMatchObject({
+      status: 409,
+      code: 'ACTIVE_TRANSFER_EXISTS'
+    });
+    expect(repository.createRequest).not.toHaveBeenCalled();
+  });
+
+  /**
+   * BUS-RULE-011 / AC7, spec decisions 18 and 19. Every test above reaches the rule through a mocked
+   * repository, so nothing pinned the status set itself: `PENDING_CRO_APPROVAL` was added to the
+   * workflow without any test failing. These two assert the rule's shape instead of its wording.
+   */
+  it('UT08 — every non-terminal status blocks a second request', () => {
+    for (const status of TRANSFER_STATUSES) {
+      const terminal = status === 'COMPLETED' || status === 'REJECTED';
+      expect(ACTIVE_TRANSFER_STATUSES.includes(status)).toBe(!terminal);
+    }
+  });
+
+  it('UT08 — an approval stage awaiting the organisation-level authority still blocks', async () => {
+    const repository = buildRepository({
+      findActiveRequest: jest.fn<TransferRequestRepository['findActiveRequest']>()
+        .mockResolvedValue({ requestId: 'TRF-000003', status: 'PENDING_CRO_APPROVAL' })
     });
     const service = new TransferRequestService({ repository });
     await expect(service.submit('portal-user-1', input)).rejects.toMatchObject({

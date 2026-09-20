@@ -1,24 +1,31 @@
 import type { ApprovalRoute } from '../transfer-approval/transfer-approval.types.js';
 
-export type TransferStatus =
-  | 'SUBMITTED'
-  | 'PENDING_MANAGER_APPROVAL'
-  | 'PENDING_HR_APPROVAL'
-  | 'PENDING_CRO_APPROVAL'
-  | 'APPROVED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED'
-  | 'REJECTED';
-
-// Gate 1 decision: COMPLETED and REJECTED are terminal; everything else blocks a second request (BUS-RULE-011).
-export const ACTIVE_TRANSFER_STATUSES: TransferStatus[] = [
+export const TRANSFER_STATUSES = [
   'SUBMITTED',
   'PENDING_MANAGER_APPROVAL',
   'PENDING_HR_APPROVAL',
   'PENDING_CRO_APPROVAL',
   'APPROVED',
-  'IN_PROGRESS'
-];
+  'IN_PROGRESS',
+  'COMPLETED',
+  'REJECTED'
+] as const;
+
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+
+/** BUS-RULE-011: the only statuses that end a transfer journey. */
+export const TERMINAL_TRANSFER_STATUSES: readonly TransferStatus[] = ['COMPLETED', 'REJECTED'];
+
+/**
+ * Gate 1 decision 3, as amended by spec decisions 18 and 19: every status except the terminal two
+ * blocks a second request. This is derived rather than listed, because a hand-maintained list
+ * silently stopped covering the workflow when `PENDING_CRO_APPROVAL` was added — a new stage would
+ * otherwise become a gap in BUS-RULE-011 instead of a compile-time obligation. The partial unique
+ * index in migration 003 expresses the same rule in the same shape (`NOT IN ('COMPLETED','REJECTED')`).
+ */
+export const ACTIVE_TRANSFER_STATUSES: TransferStatus[] = TRANSFER_STATUSES.filter(
+  (status) => !TERMINAL_TRANSFER_STATUSES.includes(status)
+);
 
 /**
  * The employee's complete organisational mapping, as the transfer journey needs it.

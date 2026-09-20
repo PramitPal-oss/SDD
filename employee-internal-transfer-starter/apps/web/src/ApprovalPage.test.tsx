@@ -78,6 +78,19 @@ describe('transfer-approval-workflow.T17/T18/T19 approval experience', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/now pending with HR/i);
   });
 
+  it('reports the completed chain when the last approver leaves nobody pending', async () => {
+    // The final approver returns pendingWith: null, which must not reach the banner as "null".
+    const { approveRequest } = renderPage({
+      approveRequest: vi.fn().mockResolvedValue({ requestStatus: 'APPROVED', pendingWith: null })
+    });
+    await openRequest();
+    await userEvent.click(await screen.findByRole('button', { name: /^approve$/i }));
+    await waitFor(() => expect(approveRequest).toHaveBeenCalled());
+    const banner = await screen.findByRole('alert');
+    expect(banner).toHaveTextContent(/fully approved/i);
+    expect(banner).not.toHaveTextContent(/null/i);
+  });
+
   it('UT05 — requires a comment before rejection is sent', async () => {
     const { rejectRequest } = renderPage();
     await openRequest();

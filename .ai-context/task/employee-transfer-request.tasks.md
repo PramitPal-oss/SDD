@@ -142,7 +142,13 @@ Implemented — T01–T15 complete, RED/GREEN evidence captured, verified agains
   - **Red first:** add failing duplicate-request and concurrent-submission tests before implementation.
   - **Done when:** duplicate qualifying requests cannot be created and tests are Green.
   - **Depends on:** T01, T02.
-  - **Decision guard:** exact statuses counted as `active` must be approved before this task is implemented.
+  - **Decision guard:** exact statuses counted as `active` must be approved before this task is
+    implemented. **Resolved:** spec decisions 3, 18 and 19 — every status except `COMPLETED` and
+    `REJECTED` blocks, including `PENDING_CRO_APPROVAL`.
+  - **Regression guard:** the blocking set must stay defined by exclusion. Any task that adds a
+    workflow status (for example T-ESC in the approval workflow, which added
+    `PENDING_CRO_APPROVAL`) must confirm the new status blocks a second submission, or state why it
+    is terminal. A status list maintained by hand is the failure mode this guard exists to catch.
 
 ---
 
@@ -353,7 +359,8 @@ portal roles, in one query.
 **Scope**
 
 indEmployeeByPortalUserId reads employee_org_assignments and aggregates the employee's roles in
-the same statement. EmployeeContext gains hrEmployeeId, hrvpEmployeeId and oles.
+the same statement. EmployeeContext gains hrEmployeeId, hrvpEmployeeId and 
+oles.
 
 - **Acceptance Mapping** — AC15, AC16
 - **Spec Test Mapping** — UT17
@@ -428,7 +435,8 @@ Fix the approval chain and its approvers at submission.
 
 **Scope**
 
-- Classify the route with outeForSubjectRoles from the **subject's** roles, imported from
+- Classify the route with 
+outeForSubjectRoles from the **subject's** roles, imported from
   	ransfer-approval so the classification and the stage table stay together.
 - Persist pproval_route, current_hr_employee_id and current_hrvp_employee_id alongside the
   existing manager snapshot.

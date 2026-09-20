@@ -35,6 +35,18 @@ type Notice = { text: string; tone: 'success' | 'destructive' };
 
 const problem = (text: string): Notice => ({ text, tone: 'destructive' });
 
+/**
+ * The final approver in a route leaves nobody for the request to be pending with, so the API
+ * returns `pendingWith: null` with an APPROVED status. That case needs its own sentence rather
+ * than an interpolation, which would otherwise read "pending with null".
+ */
+function decisionNotice(requestId: string, result: DecisionResult): Notice {
+  if (result.requestStatus === 'REJECTED') return problem(`${requestId} has been rejected.`);
+  return result.pendingWith
+    ? { text: `${requestId} approved and is now pending with ${result.pendingWith}.`, tone: 'success' }
+    : { text: `${requestId} is now fully approved. No further approval is needed.`, tone: 'success' };
+}
+
 interface Props {
   loadPendingApprovals?: () => Promise<PendingApproval[]>;
   loadApprovalView?: (requestId: string) => Promise<ApprovalView>;
@@ -99,14 +111,7 @@ export function ApprovalPage({
       const result = decision === 'APPROVE'
         ? await approveRequest(selected.requestId, comment.trim() || undefined)
         : await rejectRequest(selected.requestId, comment.trim());
-      setMessage(
-        result.requestStatus === 'REJECTED'
-          ? problem(`${selected.requestId} has been rejected.`)
-          : {
-              text: `${selected.requestId} approved and is now pending with ${result.pendingWith}.`,
-              tone: 'success'
-            }
-      );
+      setMessage(decisionNotice(selected.requestId, result));
       setSelected(null);
       setComment('');
       await refresh();

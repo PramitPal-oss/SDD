@@ -472,6 +472,19 @@ If the approved specification prohibits this, backend validation must reject a n
 
 If the specification is silent, the plan must not decide the rule independently.
 
+The specification does prohibit it (BR4 / AC7, BUS-RULE-011). Two points the implementation must
+respect:
+
+- **The blocking status set is defined by exclusion.** `COMPLETED` and `REJECTED` are terminal;
+  every other status blocks a new submission (spec decisions 18 and 19). A status list written out
+  by hand drifts as soon as the workflow gains a stage — which is what happened when
+  `PENDING_CRO_APPROVAL` was added — so whatever form the implementation takes, adding a workflow
+  status must not silently add a way past this rule.
+- **The application check alone is not sufficient.** Two concurrent submissions can both read "no
+  active request" before either writes, so the rule needs a database-level guarantee as well as the
+  service check. This is a data-integrity invariant, not only an input rule, for the same reason the
+  same-assignment rule is enforced at three layers (ADR-0003 D5).
+
 ---
 
 ## 13. Submission Transaction

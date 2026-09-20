@@ -695,7 +695,7 @@ Approved for implementation on 2026-09-16. Each decision records the business so
 
 1. **Eligibility.** An employee may initiate a transfer only when `Employment Status = ACTIVE`. Derived from BRD §11.1 (Employment Status is mandatory master data) and AS-007.
 2. **Effective-date lead time.** None. The effective date must be today or later, exactly as BUS-RULE-007 states. No minimum lead time is introduced.
-3. **`Active` statuses.** A request blocks a new submission while its status is any of `SUBMITTED`, `PENDING_MANAGER_APPROVAL`, `PENDING_HR_APPROVAL`, `APPROVED`, `IN_PROGRESS`. `COMPLETED` and `REJECTED` are terminal and do not block. Derived from BUS-RULE-011 / AS-012.
+3. **`Active` statuses.** A request blocks a new submission while its status is any of `SUBMITTED`, `PENDING_MANAGER_APPROVAL`, `PENDING_HR_APPROVAL`, `APPROVED`, `IN_PROGRESS`. `COMPLETED` and `REJECTED` are terminal and do not block. Derived from BUS-RULE-011 / AS-012. *(The enumeration is extended by decision 18: `PENDING_CRO_APPROVAL` did not exist when this was approved.)*
 4. **Same department, different location or role.** Allowed. No BRD rule prohibits it.
 5. **Same location, different department or role.** Allowed. No BRD rule prohibits it.
 6. **Combination constraints.** None. Any active department / location / job-position combination from organisational reference data is selectable. Organisation-structure administration is BRD-out-of-scope, so no constraint matrix is introduced.
@@ -727,6 +727,17 @@ Added 2026-09-18 for v1.2:
 17. **`currentAssignment` on API01.** Added so the form can apply BR8 before submission. It exposes
     only identifiers the employee is already entitled to see — their own assignment — and is not an
     authorisation-bearing field.
+18. **`PENDING_CRO_APPROVAL` blocks a new submission.** Decision 3 enumerated the blocking statuses
+    before the escalated routes existed, so it does not name the organisation-level approval stage
+    that ADR-0003 D3 introduced. A request awaiting that stage is in flight exactly as one awaiting
+    a manager or HR stage is, so it blocks under BUS-RULE-011. The complete blocking set is
+    `SUBMITTED`, `PENDING_MANAGER_APPROVAL`, `PENDING_HR_APPROVAL`, `PENDING_CRO_APPROVAL`,
+    `APPROVED`, `IN_PROGRESS`.
+19. **The blocking set is defined by exclusion, not by enumeration.** `COMPLETED` and `REJECTED` are
+    the only terminal statuses; every other status blocks. Stating the rule this way is what keeps a
+    later workflow stage from silently falling outside it, as `PENDING_CRO_APPROVAL` did between
+    v1.1 and v1.2. The database index (`status NOT IN ('COMPLETED','REJECTED')`) already expresses
+    the rule in this form; decision 18's list is the same set written out.
 
 ### API contract reconciliation
 
