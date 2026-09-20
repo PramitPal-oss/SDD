@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Check, Inbox, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Inbox, X } from 'lucide-react';
 import type { AxiosError } from 'axios';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +30,11 @@ const ROUTE_BADGE: Record<ApprovalRoute, string> = {
 const routeLabel = (route: ApprovalRoute | undefined, labels: Record<string, string>) =>
   (route && labels[route]) || '';
 
+/** A banner carries the tone of its outcome: an approval reads as success, anything else as an alert. */
+type Notice = { text: string; tone: 'success' | 'destructive' };
+
+const problem = (text: string): Notice => ({ text, tone: 'destructive' });
+
 interface Props {
   loadPendingApprovals?: () => Promise<PendingApproval[]>;
   loadApprovalView?: (requestId: string) => Promise<ApprovalView>;
@@ -55,7 +60,7 @@ export function ApprovalPage({
   const [pending, setPending] = useState<PendingApproval[]>([]);
   const [selected, setSelected] = useState<ApprovalView | null>(null);
   const [comment, setComment] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<Notice | null>(null);
   const [busyAction, setBusyAction] = useState<'APPROVE' | 'REJECT' | null>(null);
   const [loaded, setLoaded] = useState(false);
   const busy = busyAction !== null;
@@ -64,7 +69,7 @@ export function ApprovalPage({
     try {
       setPending(await loadPendingApprovals());
     } catch {
-      setMessage('Pending approvals could not be loaded. Please try again.');
+      setMessage(problem('Pending approvals could not be loaded. Please try again.'));
     } finally {
       setLoaded(true);
     }
@@ -73,31 +78,34 @@ export function ApprovalPage({
   useEffect(() => { void refresh(); }, [refresh]);
 
   const open = async (requestId: string) => {
-    setMessage('');
+    setMessage(null);
     setComment('');
     try {
       setSelected(await loadApprovalView(requestId));
     } catch {
-      setMessage('That transfer request could not be opened.');
+      setMessage(problem('That transfer request could not be opened.'));
     }
   };
 
   const decide = async (decision: 'APPROVE' | 'REJECT') => {
     if (!selected || busy) return;
     if (decision === 'REJECT' && comment.trim().length === 0) {
-      setMessage('A decision comment is required to reject a transfer request.');
+      setMessage(problem('A decision comment is required to reject a transfer request.'));
       return;
     }
     setBusyAction(decision);
-    setMessage('');
+    setMessage(null);
     try {
       const result = decision === 'APPROVE'
         ? await approveRequest(selected.requestId, comment.trim() || undefined)
         : await rejectRequest(selected.requestId, comment.trim());
       setMessage(
         result.requestStatus === 'REJECTED'
-          ? `${selected.requestId} has been rejected.`
-          : `${selected.requestId} approved and is now pending with ${result.pendingWith}.`
+          ? problem(`${selected.requestId} has been rejected.`)
+          : {
+              text: `${selected.requestId} approved and is now pending with ${result.pendingWith}.`,
+              tone: 'success'
+            }
       );
       setSelected(null);
       setComment('');
@@ -106,13 +114,15 @@ export function ApprovalPage({
       const error = caught as AxiosError<{ message?: string }>;
       const status = error.response?.status;
       if (status === 409) {
-        setMessage(error.response?.data?.message ?? 'Request is not available for approval.');
+        setMessage(problem(error.response?.data?.message ?? 'Request is not available for approval.'));
         setSelected(null);
         await refresh();
       } else if (status === 403 || status === 401) {
-        setMessage(error.response?.data?.message ?? 'You are not authorised to action this request.');
+        setMessage(
+          problem(error.response?.data?.message ?? 'You are not authorised to action this request.')
+        );
       } else {
-        setMessage('The decision could not be recorded. Please try again.');
+        setMessage(problem('The decision could not be recorded. Please try again.'));
       }
     } finally {
       setBusyAction(null);
@@ -133,8 +143,9 @@ export function ApprovalPage({
 
       <CardContent className="flex flex-col gap-5">
         {message && (
-          <Alert variant="destructive">
-            <AlertDescription>{message}</AlertDescription>
+          <Alert variant={message.tone}>
+            {message.tone === 'success' && <CheckCircle2 />}
+            <AlertDescription>{message.text}</AlertDescription>
           </Alert>
         )}
 
@@ -251,7 +262,7 @@ export function ApprovalPage({
                 type="button"
                 variant="ghost"
                 disabled={busy}
-                onClick={() => { setSelected(null); setMessage(''); }}
+                onClick={() => { setSelected(null); setMessage(null); }}
               >
                 <ArrowLeft className="size-4" />
                 Back

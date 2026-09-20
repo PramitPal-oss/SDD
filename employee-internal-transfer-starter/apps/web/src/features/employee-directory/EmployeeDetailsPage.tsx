@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,6 +88,7 @@ export function EmployeeDetailsPage({
   const [message, setMessage] = useState('');
 
   const debouncedSearch = useDebouncedValue(search);
+  const detailsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -113,6 +114,18 @@ export function EmployeeDetailsPage({
       setMessage('No employee information is available for your portal account.');
     }
   }, [loading, own, page]);
+
+  /**
+   * The opened record renders below a list that can be a screenful tall, so bring it into view.
+   * Focus follows the scroll, so a keyboard or screen-reader user lands on the record as well.
+   */
+  useEffect(() => {
+    const card = detailsRef.current;
+    if (!selected || !card) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    card.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    card.focus?.({ preventScroll: true });
+  }, [selected]);
 
   const open = async (employeeId: string) => {
     setMessage('');
@@ -223,7 +236,7 @@ export function EmployeeDetailsPage({
       </Card>
 
       {selected && (
-        <Card>
+        <Card ref={detailsRef} tabIndex={-1} className="scroll-mt-28 outline-none">
           <CardHeader>
             <p className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
               Employee details
