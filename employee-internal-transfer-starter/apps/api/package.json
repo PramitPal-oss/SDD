@@ -10,7 +10,8 @@
     "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand",
     "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch",
     "typecheck": "tsc --noEmit",
-    "sample:employees": "tsx scripts/generate-sample-employees.ts"
+    "sample:employees": "tsx scripts/generate-sample-employees.ts",
+    "demo:reset": "tsx scripts/reset-demo-data.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

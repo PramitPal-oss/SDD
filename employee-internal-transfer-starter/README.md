@@ -206,6 +206,27 @@ Then sign in as Priya, open **Employee import**, and upload
 Leave `SKIP_DEMO_ORGANISATION` unset (the default) to get the scripted demo organisation in the
 table above instead, which needs no import to walk every approval route.
 
+#### Resetting between runs
+
+`docker compose down -v` rebuilds the database from nothing, which means waiting for every
+migration. To empty the organisation without dropping the volume — the usual case when rehearsing
+or re-running a demo import:
+
+```bash
+npm run demo:reset -w apps/api              # shows what would be deleted, changes nothing
+npm run demo:reset -w apps/api -- --yes     # performs the reset
+```
+
+It removes every employee, transfer request, approval, downstream activity, notification and
+portal session, and resets the request numbering so the next request is `TRF-000001` again. It
+keeps the organisational reference data and re-seeds Priya Nair, so you can sign straight back in
+and import. The demo organisation from migrations 007 and 012 is not restored, which is what
+leaves the sample workbook importable.
+
+The script refuses a `DATABASE_URL` that does not point at a known local host, and runs in one
+transaction, so a failure leaves the database untouched. It is a local demo tool: never run it
+against a shared database.
+
 ### Sign-in API
 
 | Endpoint | Purpose |
