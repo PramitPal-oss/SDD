@@ -90,7 +90,7 @@ you choose which seeded portal user to act as.
 For a real deployment, set `PORTAL_SESSION_AUTH_ENABLED=false` on the `api` service and skip
 migrations 007, 009 and 012. The hosting portal's authentication adapter is then the only identity
 source, and no sign-in route is registered at all. See
-`.ai-context/adr/ADR-0001-portal-session-authentication.md`.
+`.ai-context/decisions/ADR-0001-portal-session-authentication.md`.
 
 ## Start (local development, database in Docker)
 

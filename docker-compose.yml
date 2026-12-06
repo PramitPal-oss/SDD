@@ -11,7 +11,7 @@
 # any of this outside a local machine.
 #
 # Sign in at http://localhost:8080 as any seeded portal user. Only the Super Administrator
-# (Priya Nair) can import employee data; see .ai-context/adr/ADR-0001-portal-session-authentication.md.
+# (Priya Nair) can import employee data; see .ai-context/decisions/ADR-0001-portal-session-authentication.md.
 #
 # The seeded organisation covers every approval route: sign in as local-rnd-employee (Pramit Pal) for a
 # regular employee transfer, local-rnd-manager (Aditya Saha) for a manager transfer, or local-rnd-hr

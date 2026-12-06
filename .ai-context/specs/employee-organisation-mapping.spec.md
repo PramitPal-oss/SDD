@@ -8,9 +8,11 @@
 
 Approved v1.0 — Gate 1 decisions resolved 2026-09-18
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/employee-organisation-mapping.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*. **v1.2 is a Draft awaiting Gate 1** — see "Revision v1.2" at the end of this file.
+
 ## Linked BRD
 
-`.ai-context/BRD.md` — Revision R2: BR-029, BR-030, BR-031, BR-035, BR-036;
+`.ai-context/BRD.md#BRD-003` — Revision R2: BR-029, BR-030, BR-031, BR-035, BR-036;
 BUS-RULE-028, BUS-RULE-029, BUS-RULE-033.
 
 ---
@@ -60,7 +62,7 @@ The worked example from the requirement:
 - `.ai-context/architecture.md`
 - `.ai-context/data-model.md`
 - `.ai-context/BRD.md` (R2)
-- `.ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`
+- `.ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md`
 - `.ai-context/specs/portal-authentication.spec.md` — supplies the identity and the persisted
   role/permission model
 
@@ -779,3 +781,32 @@ Two consequences were acted on:
 2. The stack accepts `SKIP_DEMO_ORGANISATION=true`, which skips migrations 007 and 012 and leaves an
    empty organisation for the sample workbook to be imported into. Migration 009 still runs, so a
    Super Administrator exists to perform the import (BRD AS-015).
+
+---
+
+# Revision v1.2 — The Opened Record Is Brought Into View (Draft)
+
+**Status:** Draft v1.2 — **implemented ahead of Gate 1**, retro-documented on 2026-12-06. It needs a named
+peer reviewer who is not the author before it can be *Approved* (blueprint §12). Nothing in v1.1 changes.
+
+**Why it exists.** Commit `293c562` changed Employee Details so that opening an employee scrolls the record
+into view and moves focus to it. The record renders below a list that can be a screenful tall, so without
+this the user clicks and appears to see nothing happen. It is user-observable and keyboard- and
+screen-reader-relevant, so it needs an acceptance criterion.
+
+## employee-organisation-mapping.AC19 — The opened record is brought into view — v1.2
+
+**Given** a viewer has the Employee Details list open
+**When** they open an employee record
+**Then** the record shall be scrolled into view
+**And** keyboard focus shall move to the record, so a keyboard or screen-reader user lands on it
+**And** where the user has requested reduced motion, the scroll shall not be animated.
+
+| Test ID | Maps to AC | Scenario | Expected |
+|---|---|---|---|
+| `employee-organisation-mapping.UT40` | AC19 | Viewer opens an employee record from the list | The record is scrolled into view and holds focus |
+| `employee-organisation-mapping.UT41` | AC19 | The user prefers reduced motion | The scroll is not animated |
+
+**Test coverage today:** **neither test exists.** `EmployeeDetailsPage.test.tsx` does not assert scrolling or
+focus. This is behaviour that shipped without a RED test, contrary to the constitution's test-first rule
+(§4); it is recorded here as a gap to close, not as a pass.

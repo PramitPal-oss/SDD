@@ -4,6 +4,10 @@
 
 `employee-transfer-request`
 
+## Status
+
+Implemented — T01–T22 complete (T01–T15 verified against live PostgreSQL on 2026-09-16; T16–T22 are the R2 tasks of 2026-09-18).
+
 ## Derived From
 
 `.ai-context/specs/employee-transfer-request.spec.md`
@@ -732,6 +736,16 @@ Tests must exist and fail before corresponding implementation begins.
 
 ---
 
+## Rate-Limit Decision
+
+Constitution §5 requires every new or changed endpoint to carry an explicit rate-limit decision in its plan.
+
+**None.** Both endpoints are authenticated, and writes are bounded by the one-active-request rule (BUS-RULE-011), which also holds at the database as a partial unique index.
+
+Recorded as a decision, not an omission; the project-wide table is `.ai-context/api-contracts.md` §7. If a limiter is ever needed it would be shared and Redis-backed, which constitution §1 permits for rate limiting.
+
+---
+
 ## 20. Constitution Check
 
 - [x] PostgreSQL remains the system of record.
@@ -899,11 +913,11 @@ reference revalidation at submission, the one-active-request rule, and the atomi
 
 ## Same-assignment prevention — three layers
 
-`	ext
+```text
 form            submit disabled, with an explanation      convenience
 service         400 UNCHANGED_ASSIGNMENT                  the control
 database        transfer_request_assignment_must_change    the invariant
-`
+```
 
 The database constraint is not redundant. The rule is a data-integrity invariant, not only an input
 rule: a future importer, migration or fix script must not be able to create a transfer that changes
@@ -922,7 +936,7 @@ lookup is reached.
 
 ## Approval routing
 
-`	ext
+```text
 employee roles (from employee_org_assignments + employee_roles)
         │
         ▼
@@ -936,9 +950,9 @@ assertApproversAvailable()      refuse 409 APPROVER_UNAVAILABLE if the route
 createRequest(employee, input, route)
         writes approval_route, current_manager_employee_id,
         current_hr_employee_id, current_hrvp_employee_id
-`
+```
 
-The route function lives in 	ransfer-approval and is imported here, so the classification and the
+The route function lives in transfer-approval and is imported here, so the classification and the
 stage table it feeds are declared together and cannot disagree.
 
 ### Why the approvers are snapshotted
@@ -959,7 +973,7 @@ reachable approver.
 
 ## Repository delta
 
-indEmployeeByPortalUserId now reads employee_org_assignments and aggregates the employee's
+`findEmployeeByPortalUserId` now reads employee_org_assignments and aggregates the employee's
 roles in the same query, so the complete organisational context — including Assigned HR and HRVP —
 costs one round trip rather than three.
 

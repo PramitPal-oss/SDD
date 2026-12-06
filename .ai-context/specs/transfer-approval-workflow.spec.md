@@ -9,6 +9,8 @@
 Approved v1.2 — role-dependent approval routes, organisation-level authority, scoped HR approver,
 and circular-approval prevention added 2026-09-18 (v1.1: Gate 1 decisions resolved 2026-09-16)
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/transfer-approval-workflow.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*. **v1.3 is a Draft awaiting Gate 1** — see "Revision v1.3" at the end of this file.
+
 ### v1.2 revision summary
 
 BRD R2 (BR-033, BUS-RULE-031, BUS-RULE-032) makes the approval chain depend on what the
@@ -41,7 +43,7 @@ per-stage rule, the stale-action handling and the audit requirements are all unc
 
 ## Linked BRD
 
-`.ai-context/BRD.md` — Employee Internal Transfer Digital Journey
+`.ai-context/BRD.md#BRD-006` — Employee Internal Transfer Digital Journey
 
 ## Intent
 
@@ -51,6 +53,7 @@ This specification starts **after an internal transfer request has been successf
 
 ## Context
 
+- Base path: every endpoint is served under `/api/v1/internal-transfers`. The path was normalised at Gate 1 (see `employee-transfer-request.spec.md`, "API contract reconciliation"); API identifiers are unchanged. Corrected here on 2026-12-06 — the headings below still carried the superseded `/api/internal-transfer/requests` form.
 - Builds on: `.ai-context/specs/employee-transfer-request.spec.md`
 - Related: `.ai-context/specs/employee-data-import.spec.md`
 - Architecture reference: `.ai-context/architecture.md`
@@ -152,7 +155,7 @@ colleague validate their own team lead is the self-review R2 asks us to avoid (P
 
 > The assessment requires API contracts to be defined in the feature specification. Exact service structure, persistence design and implementation technology remain Technical Plan decisions.
 
-## transfer-approval-workflow.API01 — GET `/api/internal-transfer/requests/{requestId}/approval`
+## transfer-approval-workflow.API01 — GET `/api/v1/internal-transfers/{requestId}/approval`
 
 Returns the approval information required by an authorised approver.
 
@@ -226,7 +229,7 @@ Added in v1.2:
 
 ---
 
-## transfer-approval-workflow.API02 — POST `/api/internal-transfer/requests/{requestId}/approval`
+## transfer-approval-workflow.API02 — POST `/api/v1/internal-transfers/{requestId}/approval`
 
 Records an approval decision for the stakeholder currently responsible for the request.
 
@@ -311,7 +314,7 @@ request.
 
 ---
 
-## transfer-approval-workflow.API03 — POST `/api/internal-transfer/requests/{requestId}/rejection`
+## transfer-approval-workflow.API03 — POST `/api/v1/internal-transfers/{requestId}/rejection`
 
 Records rejection of the transfer request by the stakeholder currently responsible for it.
 
@@ -890,3 +893,45 @@ BRD R2 reopened question 9 and added others. Reviewers should confirm:
 
 Questions 11 to 14 are implemented as proposals so the journey is demonstrable, and are labelled as
 proposals wherever they appear. Questions 15 to 17 are **not** implemented and remain open.
+
+---
+
+# Revision v1.3 — Decision Outcome Reporting (Draft)
+
+**Status:** Draft v1.3 — **implemented ahead of Gate 1**, retro-documented on 2026-12-06. It needs a named
+peer reviewer who is not the author before it can be *Approved* (blueprint §12). Nothing in v1.2 changes.
+
+**Why it exists.** The approval screen's outcome banner was changed in commits `efbed0e` and `293c562`
+without a specification: it now carries a tone, and the final approver's result (`pendingWith: null`)
+no longer renders as "pending with null". Both are user-observable behaviour, so they belong in the
+spec, not only in a code comment.
+
+## transfer-approval-workflow.AC17 — The decision outcome is reported accurately — v1.3
+
+**Given** an approver records a decision on the approval screen
+**When** an approval succeeds and a later stage is now pending
+**Then** the screen shall report the request reference and the stakeholder it is now pending with
+**And** the report shall be presented as a success.
+
+**Given** the approval completes the route, so API02 returns `pendingWith: null`
+**When** the screen reports the outcome
+**Then** it shall state that the request is fully approved and that no further approval is needed
+**And** the text `null` shall never be shown.
+
+**Given** an approver rejects a request
+**When** the rejection succeeds
+**Then** the screen shall report the rejection as an alert, not as a success.
+
+**Given** the decision is refused (`401`, `403`), conflicts with the request's state (`409`), or fails
+**When** the screen reports it
+**Then** the message shall be controlled and presented as an alert
+**And** on `409` the opened request shall be closed and the pending queue refreshed.
+
+| Test ID | Maps to AC | Scenario | Expected |
+|---|---|---|---|
+| `transfer-approval-workflow.UT27` | AC17 | Final approver's decision returns `pendingWith: null` | Banner says the request is fully approved; does not contain `null` |
+| `transfer-approval-workflow.UT28` | AC17 | Approval to a later stage, then a rejection, then a `409` | Approval banner is a success; rejection and `409` banners are alerts; `409` refreshes the queue |
+
+**Test coverage today:** `UT27` is covered by *reports the completed chain when the last approver leaves
+nobody pending* in `ApprovalPage.test.tsx`. `UT28` is **not yet covered** — the existing tests assert the
+banner text but not its tone. Recorded as a gap, not a pass.

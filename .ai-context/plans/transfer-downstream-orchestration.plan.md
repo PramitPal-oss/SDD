@@ -4,6 +4,10 @@
 
 `transfer-downstream-orchestration`
 
+## Status
+
+Implemented — T01–T24 complete, RED/GREEN evidence captured, verified against live PostgreSQL on 2026-09-16. Payroll, IT and Facilities remain clearly labelled simulated adapter boundaries because no production contract was supplied.
+
 ## Derived From
 
 `.ai-context/specs/transfer-downstream-orchestration.spec.md`
@@ -1107,6 +1111,16 @@ Expected coverage includes:
 - no secrets or sensitive payloads logged.
 
 Tests must be created and confirmed RED before implementation.
+
+---
+
+## Rate-Limit Decision
+
+Constitution §5 requires every new or changed endpoint to carry an explicit rate-limit decision in its plan.
+
+**None.** Both endpoints are privileged operational endpoints (`transfer.orchestrate`); retries are explicit and bounded by construction (see the retry strategy), and duplicate starts are prevented by the uniqueness constraint.
+
+Recorded as a decision, not an omission; the project-wide table is `.ai-context/api-contracts.md` §7. If a limiter is ever needed it would be shared and Redis-backed, which constitution §1 permits for rate limiting.
 
 ---
 

@@ -144,7 +144,7 @@ The plan contains examples using `PENDING_HR_VALIDATION`; those examples must no
 
 # 3. API01 — Approval Review API
 
-**Contract:** `GET /api/internal-transfer/requests/{requestId}/approval`
+**Contract:** `GET /api/v1/internal-transfers/{requestId}/approval`
 
 ## transfer-approval-workflow.TC-API01-01 — Authorised Manager review success
 
@@ -218,7 +218,7 @@ The plan contains examples using `PENDING_HR_VALIDATION`; those examples must no
 
 # 4. API02 — Approval Decision API
 
-**Contract:** `POST /api/internal-transfer/requests/{requestId}/approval`
+**Contract:** `POST /api/v1/internal-transfers/{requestId}/approval`
 
 Payload:
 
@@ -300,7 +300,7 @@ Payload:
 
 # 5. API03 — Rejection API
 
-**Contract:** `POST /api/internal-transfer/requests/{requestId}/rejection`
+**Contract:** `POST /api/v1/internal-transfers/{requestId}/rejection`
 
 Payload:
 
@@ -983,7 +983,7 @@ This test-case artefact is complete when:
 
 # Revision R2 — Role-Dependent Approval Routes (2026-09-18)
 
-Derived from 	ransfer-approval-workflow.spec.md v1.2.
+Derived from transfer-approval-workflow.spec.md v1.2.
 
 ## Source status note — superseded
 
@@ -1005,18 +1005,18 @@ expectations** so a reviewer can see what moved and why.
 
 | Test ID | Level | Maps to AC | API | Scenario | Expected |
 |---|---|---|---|---|---|
-| 	ransfer-approval-workflow.UT15 | Workflow | AC11 | — | Route classified from the subject's roles | EMPLOYEE→STANDARD; MANAGER→MANAGER_TRANSFER; HR or HRVP→HR_TRANSFER; HR+MANAGER→HR_TRANSFER |
-| 	ransfer-approval-workflow.UT16 | Workflow | AC11 | — | Manager transfer stages | Entry PENDING_HR_APPROVAL → PENDING_CRO_APPROVAL → APPROVED |
-| 	ransfer-approval-workflow.UT17 | Workflow | AC11 | — | HR transfer stages | Entry PENDING_MANAGER_APPROVAL → PENDING_CRO_APPROVAL → APPROVED |
-| 	ransfer-approval-workflow.UT18 | Security/API | AC12 | API02 | HR user who is neither the assigned HR nor the department HRVP | 403; state and history unchanged |
-| 	ransfer-approval-workflow.UT19 | API | AC12 | API02 | Department HRVP acts at the HR stage | Permitted; recorded with acting role HRVP |
-| 	ransfer-approval-workflow.UT20 | Security/API | AC13 | API02 | Approver reports to the employee being transferred | 403 CIRCULAR_APPROVAL_FORBIDDEN; nothing recorded |
-| 	ransfer-approval-workflow.UT21 | API | AC11, AC14 | API02 | Manager transfer walked through HR then the authority | PENDING_CRO_APPROVAL, then APPROVED |
-| 	ransfer-approval-workflow.UT22 | API | AC11, AC14 | API02 | HR transfer walked through the reporting manager | PENDING_CRO_APPROVAL with CRO pending |
-| 	ransfer-approval-workflow.UT23 | Security/API | AC14 | API02 | Manager, HR or HRVP attempts the escalated stage | 403; nothing recorded |
-| 	ransfer-approval-workflow.UT24 | Persistence/Audit | AC10, AC16 | API02 | Organisation-level decision recorded | Stage CRO_APPROVAL, actor role CRO, transition and comment retained |
-| 	ransfer-approval-workflow.UT25 | API | AC16 | API01 | Authorised approver opens a request | The approval history is returned |
-| 	ransfer-approval-workflow.UT26 | API | AC15 | API04 | Each approver retrieves their pending queue | Only requests they are the named approver for; never their own |
+| transfer-approval-workflow.UT15 | Workflow | AC11 | — | Route classified from the subject's roles | EMPLOYEE→STANDARD; MANAGER→MANAGER_TRANSFER; HR or HRVP→HR_TRANSFER; HR+MANAGER→HR_TRANSFER |
+| transfer-approval-workflow.UT16 | Workflow | AC11 | — | Manager transfer stages | Entry PENDING_HR_APPROVAL → PENDING_CRO_APPROVAL → APPROVED |
+| transfer-approval-workflow.UT17 | Workflow | AC11 | — | HR transfer stages | Entry PENDING_MANAGER_APPROVAL → PENDING_CRO_APPROVAL → APPROVED |
+| transfer-approval-workflow.UT18 | Security/API | AC12 | API02 | HR user who is neither the assigned HR nor the department HRVP | 403; state and history unchanged |
+| transfer-approval-workflow.UT19 | API | AC12 | API02 | Department HRVP acts at the HR stage | Permitted; recorded with acting role HRVP |
+| transfer-approval-workflow.UT20 | Security/API | AC13 | API02 | Approver reports to the employee being transferred | 403 CIRCULAR_APPROVAL_FORBIDDEN; nothing recorded |
+| transfer-approval-workflow.UT21 | API | AC11, AC14 | API02 | Manager transfer walked through HR then the authority | PENDING_CRO_APPROVAL, then APPROVED |
+| transfer-approval-workflow.UT22 | API | AC11, AC14 | API02 | HR transfer walked through the reporting manager | PENDING_CRO_APPROVAL with CRO pending |
+| transfer-approval-workflow.UT23 | Security/API | AC14 | API02 | Manager, HR or HRVP attempts the escalated stage | 403; nothing recorded |
+| transfer-approval-workflow.UT24 | Persistence/Audit | AC10, AC16 | API02 | Organisation-level decision recorded | Stage CRO_APPROVAL, actor role CRO, transition and comment retained |
+| transfer-approval-workflow.UT25 | API | AC16 | API01 | Authorised approver opens a request | The approval history is returned |
+| transfer-approval-workflow.UT26 | API | AC15 | API04 | Each approver retrieves their pending queue | Only requests they are the named approver for; never their own |
 
 ## Route coverage
 
@@ -1131,7 +1131,7 @@ expectations** so a reviewer can see what moved and why.
 - **Maps to:** AC16
 - An authorised approver receives it on API01
 - **And** the employee-facing journey contains no approver name, comment or history
-  (	ransfer-status-tracking).
+  (transfer-status-tracking).
 
 ## Revised expectations
 
@@ -1161,3 +1161,18 @@ expectations** so a reviewer can see what moved and why.
 - **Rationale:** this is v1.1 behaviour, unchanged by v1.2, and it is asserted rather than assumed
   so that the boundary between "retained" and "retrievable" is visible. Reading the history of a
   concluded request is open decision OD-006 and is deliberately not implemented.
+
+---
+
+## Revision v1.3 — decision outcome reporting (spec Draft v1.3, pending Gate 1)
+
+Derived from `transfer-approval-workflow.spec.md` AC17.
+
+| ID | Layer | Maps to AC | Scenario | Expected | State |
+|---|---|---|---|---|---|
+| transfer-approval-workflow.UT27 | Frontend | AC17 | Final approver's decision returns `pendingWith: null` | Banner says the request is fully approved; does not contain `null` | **Covered** — `ApprovalPage.test.tsx`, *reports the completed chain when the last approver leaves nobody pending* |
+| transfer-approval-workflow.UT28 | Frontend | AC17 | Approval to a later stage, a rejection, then a `409` | Approval banner is a success; rejection and `409` banners are alerts; `409` refreshes the queue | **Not written** |
+
+Negative paths QA should add beyond the spec table: approval with a comment; a `403` after the screen
+opened (the banner shows the server message and keeps the request open); double-click while the decision
+is in flight (covered today by *prevents duplicate clicks while a decision is in flight*).

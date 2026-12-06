@@ -7,8 +7,8 @@
 ## Derived From
 
 - `.ai-context/specs/portal-authentication.spec.md`
-- `.ai-context/adr/ADR-0001-portal-session-authentication.md`
-- `.ai-context/adr/ADR-0002-tailwind-shadcn-design-system.md`
+- `.ai-context/decisions/ADR-0001-portal-session-authentication.md`
+- `.ai-context/decisions/ADR-0002-tailwind-shadcn-design-system.md`
 
 ## Related Context
 
@@ -16,7 +16,7 @@
 - `.ai-context/architecture.md`
 - `.ai-context/BRD.md`
 - `.ai-context/specs/employee-data-import.spec.md`
-- `.ai-context/plan/employee-data-import.plan.md`
+- `.ai-context/plans/employee-data-import.plan.md`
 
 ---
 

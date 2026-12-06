@@ -1,6 +1,6 @@
 # Business Requirements Document
 
-## BRD-001: Employee Internal Transfer Digital Journey
+## Programme: Employee Internal Transfer Digital Journey
 
 ## Revision History
 
@@ -8,13 +8,120 @@
 |---|---|---|
 | R1 | 2026-08-27 | Initial Internal Transfer journey, employee data import, portal sign-in. |
 | **R2** | **2026-09-18** | **Employee organisational mapping (Location, Department, Role, Reporting Manager, Assigned HR/HRVP); department → HR mapping; organisation-level authority (CRO); role-dependent approval routes for Manager and HR transfers; same-assignment transfer prevention; relationship-based employee data access. See §17.** |
+| **R3** | **2026-12-06** | **Demo environment reset (BR-037); the BRD register entry added in the blueprint §7 format; two interface behaviours recorded as acceptance criteria. Changes no previously approved business rule. See §18.** |
 
 Revision R2 changes previously specified behaviour in two places. Both conflicts, and the proposed
 resolution for each, are recorded in §17 and in
-`adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`. Where R2 needed a decision the
+`decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md`. Where R2 needed a decision the
 business has not made — most importantly the identity of the organisation-level approver — that
 decision is labelled a **proposed design decision** and is listed in §17.3, not presented as an
 existing business requirement.
+
+---
+
+## Register Entry
+
+Format per the INT SDD blueprint §7: one numbered entry per business need, each feeding **one** specification, which links back as `.ai-context/BRD.md#BRD-NNN`. The `BR-xxx` requirements in §8 are the detail each entry groups. **Sponsor** and **Priority** are not stated in the source requirement for any entry — to be confirmed by the business.
+
+### BRD-001: Employee Data Import
+
+**Raised by:** The assessment brief (employee master data must exist before any journey); R2 added organisational columns.
+**Business need:** Load the employee master data, with organisational relationships, so every other journey has people to act on.
+**Requirements:** BR-022, BR-027, BR-036 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** ADR-0001 (the Super Administrator performs the import); Gate 1 decisions in the spec.
+**Open at BRD stage:** Sponsor and priority not stated in the source.
+**Specification:** `.ai-context/specs/employee-data-import.spec.md`
+
+### BRD-002: Portal Sign-In and Role-Based Access
+
+**Raised by:** Needed to demonstrate role-based journeys without the hosting portal's identity provider.
+**Business need:** Let a seeded portal user sign in, hold a session, sign out, and see only what their role allows.
+**Requirements:** BR-019, BR-023, BR-024, BR-025, BR-026, BR-027, BR-028 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** ADR-0001, ADR-0002.
+**Open at BRD stage:** Demo mechanism only; the hosting portal's adapter replaces it in production.
+**Specification:** `.ai-context/specs/portal-authentication.spec.md`
+
+### BRD-003: Employee Organisational Mapping
+
+**Raised by:** Revision R2.
+**Business need:** Know each employee's location, department, role, manager and Assigned HR/HRVP, and show them.
+**Requirements:** BR-029, BR-030, BR-031 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** ADR-0003.
+**Open at BRD stage:** Identity of the organisation-level approver is a proposed design decision (§17.3).
+**Specification:** `.ai-context/specs/employee-organisation-mapping.spec.md`
+
+### BRD-004: Employee Data Access Control
+
+**Raised by:** Revision R2.
+**Business need:** Decide, in one place, which user may see which employee's data, and keep organisation-wide read separate from write.
+**Requirements:** BR-034, BR-035 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** ADR-0003 D4.
+**Open at BRD stage:** None recorded.
+**Specification:** `.ai-context/specs/employee-data-access-control.spec.md`
+
+### BRD-005: Initiate Internal Transfer Request
+
+**Raised by:** The assessment brief, §3.
+**Business need:** An employee requests a transfer: new department, location, role, effective date, optional reason.
+**Requirements:** BR-001 to BR-009, BR-032 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** Gate 1 decisions 1–19 in the spec.
+**Open at BRD stage:** Cancellation and resubmission out of scope (§15).
+**Specification:** `.ai-context/specs/employee-transfer-request.spec.md`
+
+### BRD-006: Transfer Approval
+
+**Raised by:** The assessment brief; R2 added role-dependent routes.
+**Business need:** Manager and HR (or the organisation-level authority) approve or reject, with an audit trail.
+**Requirements:** BR-010, BR-011, BR-033 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** ADR-0003; Gate 1 decisions; BRD §17.2 CR-001, CR-002.
+**Open at BRD stage:** §17.4 open business decisions.
+**Specification:** `.ai-context/specs/transfer-approval-workflow.spec.md`
+
+### BRD-007: Downstream Fulfilment
+
+**Raised by:** The assessment brief.
+**Business need:** After approval, orchestrate organisational, Payroll, IT and Facilities activities.
+**Requirements:** BR-012, BR-013, BR-014, BR-015 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** Gate 1 decisions in the spec.
+**Open at BRD stage:** Payroll, IT and Facilities contracts not supplied; simulated adapters.
+**Specification:** `.ai-context/specs/transfer-downstream-orchestration.spec.md`
+
+### BRD-008: Transfer Status Tracking
+
+**Raised by:** The assessment brief.
+**Business need:** The employee sees current status, journey progress and who an action is pending with.
+**Requirements:** BR-016, BR-017, BR-018 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** Gate 1 decisions in the spec.
+**Open at BRD stage:** None recorded.
+**Specification:** `.ai-context/specs/transfer-status-tracking.spec.md`
+
+### BRD-009: Completion and Employee Confirmation
+
+**Raised by:** The assessment brief.
+**Business need:** Complete the transfer only when required activities finish, and confirm to the employee.
+**Requirements:** BR-020, BR-021 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** Gate 1 decisions in the spec.
+**Open at BRD stage:** Rejection and intermediate notifications out of scope.
+**Specification:** `.ai-context/specs/transfer-completion-notification.spec.md`
+
+### BRD-010: Demo Environment Reset
+
+**Raised by:** The demonstration need (prompt_history 20.7); Revision R3.
+**Business need:** Return the local demo to an empty organisation so the import can be shown live.
+**Requirements:** BR-037 (§8)
+**Sponsor / Priority:** Not stated in the source requirement.
+**Decided:** None — the spec is a Draft.
+**Open at BRD stage:** Spec OD-001, OD-002.
+**Specification:** `.ai-context/specs/demo-data-reset.spec.md`
 
 ---
 
@@ -712,6 +819,26 @@ the purpose of loading the employee master data.
 
 ---
 
+### BR-037 — Demo Environment Reset — R3
+
+The demonstration environment shall be returnable to an empty organisation without rebuilding it, so that the
+employee import — the first step of the journey — can be shown live and the demonstration repeated.
+
+The reset shall:
+
+- remove every employee, transfer request, approval, downstream activity, notification and portal session;
+- keep the organisational reference data (departments, locations, job positions) and the portal roles;
+- leave one Super Administrator, because without one nobody could perform the import the reset exists to set up
+  (AS-015);
+- restart the transfer request numbering, so the first request of the next run is `TRF-000001`.
+
+The reset is a **local demonstration tool, not a product capability**. It shall refuse a database that does not look
+local, and shall not be reachable from the portal.
+
+*Source: the demonstration need stated in `.ai-context/prompt_history.md` (entry 20.7).*
+
+---
+
 ## 9. Business Status Model
 
 For the purpose of this assessment, the Internal Transfer Request will follow the positive lifecycle below.
@@ -1181,6 +1308,13 @@ an employee never approves their own transfer.
 
 ---
 
+### AS-019 — R3
+
+The demonstration database is local to the presenter's machine and holds no data that matters. The reset (BR-037)
+deletes the whole employee master and every transfer journey, and is acceptable only on that assumption.
+
+---
+
 ## 15. Out of Scope
 
 The following are outside the scope of the current assessment unless added through a future requirement:
@@ -1269,7 +1403,7 @@ The Employee Internal Transfer Digital Journey will be considered successful whe
 ### 17.2 Conflicts with previously specified behaviour, and their resolution
 
 Recorded before the behaviour was changed. The full reasoning for each is in
-`adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`.
+`decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md`.
 
 | ID | Previously specified | Conflict | Resolution |
 |---|---|---|---|
@@ -1318,3 +1452,32 @@ Not decided, and deliberately not fabricated.
 | OD-006 | Who may read the approval history of a **concluded** transfer request, and through what interface? The history is retained for every request, but the approver view is available only while an approval stage is open, so a concluded decision currently has no retrieval path. An audit read needs its own authorisation rule, because the people entitled to audit a decision are not necessarily the ones who were entitled to make it. |
 
 ---
+
+---
+
+## 18. Revision R3 — Demo Reset and Interface Conformance (2026-12-06)
+
+R3 changes no previously approved business rule. It does three things.
+
+1. **Adds BR-037**, the demonstration reset, which was built (commit `7c10b60`) before any requirement or
+   specification described it. It is now specified in `specs/demo-data-reset.spec.md` as *Draft*, retro-documented.
+2. **Records two interface behaviours** that were changed in code without a specification, as draft acceptance
+   criteria awaiting Gate 1: `transfer-approval-workflow.AC17` (accurate outcome reporting on the approval screen) and
+   `employee-organisation-mapping.AC19` (the opened employee record is brought into view). Neither adds a business
+   rule; both are user-observable behaviour.
+3. **Splits the register** into `BRD-001` to `BRD-010`, one per specification, in the format the INT SDD blueprint §7 prescribes.
+
+### 18.1 Business decision vs technical decision
+
+| Item | Kind | Owner |
+|---|---|---|
+| The reset exists, and which data it keeps | **Business** — a demonstration need | Demonstration owner |
+| The Super Administrator is kept | **Business** — AS-015 requires one before an import | Demonstration owner |
+| `--yes` / `--force` safeguards, the local-host check, a single transaction | **Technical** | Engineering (plan) |
+| Scroll and focus mechanics for the opened record | **Technical**, within a business expectation that the record is findable | Engineering (plan) |
+
+### 18.2 Open at R3
+
+- Whether `--force` should exist at all, given the reset deletes every employee. It is specified as it is built;
+  Gate 1 may decide to remove it.
+- Sponsor and priority of every register entry (BRD-001 to BRD-010) — not stated in the source requirement.

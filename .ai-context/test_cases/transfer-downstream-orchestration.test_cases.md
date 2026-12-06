@@ -12,6 +12,8 @@
 
 ## Source Status Warning
 
+> **Superseded 2026-12-06.** The source specification is now **Approved v1.1**; its Gate 1 questions were answered on 2026-09-16. The warning below is retained as history — the decision-dependent scenarios in this file are no longer conditional.
+
 The source specification is **Draft v1.0** and contains unresolved Gate 1 business decisions.
 
 This file therefore:
@@ -247,7 +249,7 @@ This file therefore:
 
 # 6. API01 — Start Orchestration
 
-**Contract:** `POST /api/internal-transfer/requests/{requestId}/orchestration`
+**Contract:** `POST /api/v1/internal-transfers/{requestId}/orchestration`
 
 ## transfer-downstream-orchestration.TC-API01-01 — Success
 
@@ -417,7 +419,7 @@ This file therefore:
 
 # 11. API02 — Downstream Activity Update
 
-**Contract:** `PATCH /api/internal-transfer/requests/{requestId}/activities/{activity}`
+**Contract:** `PATCH /api/v1/internal-transfers/{requestId}/activities/{activity}`
 
 Payload:
 

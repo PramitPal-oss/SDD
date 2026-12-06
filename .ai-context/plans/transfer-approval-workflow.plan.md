@@ -4,6 +4,10 @@
 
 `transfer-approval-workflow`
 
+## Status
+
+Implemented — T01–T32 complete (T01–T23 verified against live PostgreSQL on 2026-09-16; T24–T32 are the R2 tasks of 2026-09-18). T33 is implemented ahead of Gate 1 and retro-documented (spec v1.3 Draft).
+
 ## Derived From
 
 `.ai-context/specs/transfer-approval-workflow.spec.md`
@@ -843,6 +847,16 @@ Tests must be created and confirmed RED before implementation.
 
 ---
 
+## Rate-Limit Decision
+
+Constitution §5 requires every new or changed endpoint to carry an explicit rate-limit decision in its plan.
+
+**None.** Every endpoint is authenticated and restricted to the named approver; writes are bounded by the one-decision-per-stage constraint, and the pending queue is scoped and read-only.
+
+Recorded as a decision, not an omission; the project-wide table is `.ai-context/api-contracts.md` §7. If a limiter is ever needed it would be shared and Redis-backed, which constitution §1 permits for rate limiting.
+
+---
+
 ## 24. Constitution Check
 
 - [x] PostgreSQL remains the system of record.
@@ -990,7 +1004,7 @@ The approval workflow does not itself perform those downstream activities.
 # Revision R2 — Role-Dependent Approval Routes (2026-09-18)
 
 Derived from .ai-context/specs/transfer-approval-workflow.spec.md v1.2 and
-.ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md D3.
+.ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md D3.
 
 ## What changed
 
@@ -1008,7 +1022,7 @@ and the transactional coupling of status and history.
 v1.1 held one ALLOWED_TRANSITIONS map. v1.2 holds one **route** table and derives transitions from
 it:
 
-`	ext
+```text
 ROUTE_SEQUENCE
   STANDARD          [ PENDING_MANAGER_APPROVAL, PENDING_HR_APPROVAL  ]
   MANAGER_TRANSFER  [ PENDING_HR_APPROVAL,      PENDING_CRO_APPROVAL ]
@@ -1020,7 +1034,7 @@ allowedTransitions(route, from):
   from is APPROVED                 → [ IN_PROGRESS ]     owned by orchestration
   from is IN_PROGRESS              → [ COMPLETED ]       owned by orchestration
   otherwise                        → [ ]                 terminal
-`
+```
 
 Two consequences worth stating. Adding a route is a data change to one table, not new branching
 through the service. And a transition valid on *another* route is refused — a manager transfer has
@@ -1032,7 +1046,7 @@ standard stage.
 
 ## Approver authorisation
 
-`	ext
+```text
 assertAuthorisedForStage(transfer, actor):
 
   requiredRole = pendingRoleFor(status)        MANAGER | HR | CRO, else 409
@@ -1046,7 +1060,7 @@ actingRoleFor:
   HR stage       holds HR or HRVP AND actor === transfer.hrEmployeeId        → HR
                  holds HR or HRVP AND actor === transfer.hrvpEmployeeId      → HRVP
   CRO stage      holds CRO                                                   → CRO
-`
+```
 
 The approver identities come from the **snapshot on the request**, never from a live resolution, so
 re-mapping a department cannot move an in-flight request to a different approver.
@@ -1059,7 +1073,7 @@ of the two eligible HR approvers decided.
 
 ### Circular approval
 
-`sql
+```sql
 WITH RECURSIVE chain(id, manager_employee_id, depth) AS (
   SELECT id, manager_employee_id, 0 FROM employees WHERE id = :actor
   UNION ALL
@@ -1068,7 +1082,7 @@ WITH RECURSIVE chain(id, manager_employee_id, depth) AS (
    WHERE c.depth < 20
 )
 SELECT EXISTS (SELECT 1 FROM chain WHERE id = :subject AND depth > 0)
-`
+```
 
 A walk up the actor's reporting line looking for the subject. The depth bound is a safety net: the
 schema forbids an employee managing themself but not a longer cycle introduced by bad master data,
@@ -1082,23 +1096,23 @@ Cost: one query per decision. Acceptable for an operation that already runs a tr
 
 ## Routing a submission
 
-outeSubmitted now reads the request's pproval_route FOR UPDATE, derives the entry status from
+`routeSubmitted` now reads the request's `approval_route` FOR UPDATE, derives the entry status from
 it, and records the ROUTE action with that status. The route is set at submission and never
 re-derived, so a role granted later cannot re-route an in-flight request.
 
 ## Pending-approval queues
 
-`sql
+```sql
 WHERE (status = 'PENDING_MANAGER_APPROVAL' AND current_manager_employee_id = :actor)
    OR (status = 'PENDING_HR_APPROVAL' AND :isHr
        AND (current_hr_employee_id = :actor OR current_hrvp_employee_id = :actor))
    OR (status = 'PENDING_CRO_APPROVAL' AND :isCro)
-`
+```
 
 The HR clause is the delta: v1.1 returned every request awaiting HR to every HR user. The actor's own
 request is still filtered out, so an approver never sees their own transfer in their queue.
 
-Supported by the new 	ransfer_requests_hr_idx and (approval_route, status) indexes alongside the
+Supported by the new transfer_requests_hr_idx and (approval_route, status) indexes alongside the
 existing manager and status indexes.
 
 ## Approval history exposure
@@ -1114,9 +1128,9 @@ decision 13 is unchanged: it is not exposed through the employee-facing journey.
 | employee_transfer_requests.status | PENDING_CRO_APPROVAL added to the check constraint |
 | employee_transfer_requests.approval_route | New, constrained to the three routes |
 | employee_transfer_requests.current_hr_employee_id, current_hrvp_employee_id | New approver snapshot |
-| 	ransfer_approval_actions.stage | CRO_APPROVAL added |
-| 	ransfer_approval_actions.actor_role | HRVP, CRO added |
-| pproval_actions_one_decision_per_stage | Unchanged, and now covers the escalated stage too |
+| transfer_approval_actions.stage | CRO_APPROVAL added |
+| transfer_approval_actions.actor_role | HRVP, CRO added |
+| `approval_actions_one_decision_per_stage` | Unchanged, and now covers the escalated stage too |
 
 ## Failure handling delta
 

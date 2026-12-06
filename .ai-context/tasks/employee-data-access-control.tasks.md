@@ -8,10 +8,26 @@
 
 Implemented — T01–T09 complete, RED/GREEN evidence captured 2026-09-18.
 
+## Task Board
+
+Task state is tracked here, in the file (blueprint §21.1: *Not Started / In Progress / In Review / Merged*). `[x]` means implemented **and** its mapped tests are green.
+
+- [x] **employee-data-access-control.T01 — Types for the decision** — Acceptance: employee-data-access-control.AC1, employee-data-access-control.AC5
+- [x] **employee-data-access-control.T02 — Exhaustive policy tests (RED)** — Acceptance: employee-data-access-control.AC1, employee-data-access-control.AC7
+- [x] **employee-data-access-control.T03 — `resolveAccessBasis` (GREEN)** — Acceptance: employee-data-access-control.AC1, employee-data-access-control.AC7
+- [x] **employee-data-access-control.T04 — Descriptive read permissions** — Acceptance: employee-data-access-control.AC4, employee-data-access-control.AC10
+- [x] **employee-data-access-control.T05 — Employee mapping endpoints** — Acceptance: employee-data-access-control.AC1, employee-data-access-control.AC8
+- [x] **employee-data-access-control.T06 — Scoped employee list** — Acceptance: employee-data-access-control.AC9
+- [x] **employee-data-access-control.T07 — Transfer journey access** — Acceptance: employee-data-access-control.AC5, employee-data-access-control.AC8, employee-data-access-control.AC11
+- [x] **employee-data-access-control.T08 — Completion confirmation access** — Acceptance: employee-data-access-control.AC5, employee-data-access-control.AC8, employee-data-access-control.AC11
+- [x] **employee-data-access-control.T09 — Write separation for the organisation-level authority** — Acceptance: employee-data-access-control.AC10
+
+---
+
 ## Derived From
 
 - `.ai-context/specs/employee-data-access-control.spec.md`
-- `.ai-context/plan/employee-data-access-control.plan.md`
+- `.ai-context/plans/employee-data-access-control.plan.md`
 
 ## Task Execution Rules
 

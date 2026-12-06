@@ -11,9 +11,9 @@ Implemented — T01–T18 complete, RED/GREEN evidence captured, verified agains
 ## Derived From
 
 - `.ai-context/specs/portal-authentication.spec.md`
-- `.ai-context/plan/portal-authentication.plan.md`
-- `.ai-context/adr/ADR-0001-portal-session-authentication.md`
-- `.ai-context/adr/ADR-0002-tailwind-shadcn-design-system.md`
+- `.ai-context/plans/portal-authentication.plan.md`
+- `.ai-context/decisions/ADR-0001-portal-session-authentication.md`
+- `.ai-context/decisions/ADR-0002-tailwind-shadcn-design-system.md`
 
 ## Execution Rules
 

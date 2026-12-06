@@ -8,6 +8,37 @@
 
 Implemented — T01–T24 complete, RED/GREEN evidence captured, verified against live PostgreSQL on 2026-09-16. Payroll, IT and Facilities remain clearly labelled simulated adapter boundaries because no production contract was supplied.
 
+## Task Board
+
+Task state is tracked here, in the file (blueprint §21.1: *Not Started / In Progress / In Review / Merged*). `[x]` means implemented **and** its mapped tests are green.
+
+- [x] **transfer-downstream-orchestration.T01 — Add downstream activity persistence model and migration** — Acceptance: transfer-downstream-orchestration.AC3, transfer-downstream-orchestration.AC4, transfer-downstream-orchestration.AC5, transfer-downstream-orchestration.AC6, transfer-downstream-orchestration.AC7, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T02 — Add uniqueness and downstream-processing indexes** — Acceptance: transfer-downstream-orchestration.AC11, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T03 — Implement approved-transfer eligibility guard** — Acceptance: transfer-downstream-orchestration.AC1, transfer-downstream-orchestration.AC2
+- [x] **transfer-downstream-orchestration.T04 — Implement downstream activity applicability resolver** — Acceptance: transfer-downstream-orchestration.AC3, transfer-downstream-orchestration.AC4, transfer-downstream-orchestration.AC5, transfer-downstream-orchestration.AC6, transfer-downstream-orchestration.AC7
+- [x] **transfer-downstream-orchestration.T05 — Implement idempotent orchestration initialisation service** — Acceptance: transfer-downstream-orchestration.AC1, transfer-downstream-orchestration.AC3, transfer-downstream-orchestration.AC4, transfer-downstream-orchestration.AC5, transfer-downstream-orchestration.AC6, transfer-downstream-orchestration.AC7, transfer-downstream-orchestration.AC11
+- [x] **transfer-downstream-orchestration.T06 — Implement orchestration start API** — Acceptance: transfer-downstream-orchestration.AC1, transfer-downstream-orchestration.AC2, transfer-downstream-orchestration.AC11
+- [x] **transfer-downstream-orchestration.T07 — Implement organisational update handler** — Acceptance: transfer-downstream-orchestration.AC3
+- [x] **transfer-downstream-orchestration.T08 — Implement Payroll integration adapter boundary** — Acceptance: transfer-downstream-orchestration.AC4, transfer-downstream-orchestration.AC5
+- [x] **transfer-downstream-orchestration.T09 — Implement IT access integration adapter boundary** — Acceptance: transfer-downstream-orchestration.AC6
+- [x] **transfer-downstream-orchestration.T10 — Implement Facilities integration adapter boundary** — Acceptance: transfer-downstream-orchestration.AC7, transfer-downstream-orchestration.AC9
+- [x] **transfer-downstream-orchestration.T11 — Implement controlled downstream activity state transitions** — Acceptance: transfer-downstream-orchestration.AC8, transfer-downstream-orchestration.AC9, transfer-downstream-orchestration.AC11, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T12 — Implement downstream activity update API** — Acceptance: transfer-downstream-orchestration.AC8, transfer-downstream-orchestration.AC9, transfer-downstream-orchestration.AC10, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T13 — Persist downstream audit/reference information** — Acceptance: transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T14 — Implement aggregate orchestration-status calculation** — Acceptance: transfer-downstream-orchestration.AC8, transfer-downstream-orchestration.AC9, transfer-downstream-orchestration.AC10
+- [x] **transfer-downstream-orchestration.T15 — Implement atomic final transfer completion** — Acceptance: transfer-downstream-orchestration.AC10
+- [x] **transfer-downstream-orchestration.T16 — Implement explicit timeout handling for external adapters** — Acceptance: transfer-downstream-orchestration.AC9, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T17 — Implement bounded retry and retry idempotency** — Acceptance: transfer-downstream-orchestration.AC9, transfer-downstream-orchestration.AC11, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T18 — Integrate downstream activity state with transfer status tracking** — Acceptance: transfer-downstream-orchestration.AC8, transfer-downstream-orchestration.AC9, transfer-downstream-orchestration.AC10
+- [x] **transfer-downstream-orchestration.T19 — Expose orchestration completion/state events to notification feature** — Acceptance: transfer-downstream-orchestration.AC10, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T20 — Validate authentication, authorization, privacy and manipulation paths** — Acceptance: transfer-downstream-orchestration.AC2, transfer-downstream-orchestration.AC8, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T21 — Create expanded feature test-case artefact** — Acceptance: transfer-downstream-orchestration.AC1, transfer-downstream-orchestration.AC12
+- [x] **transfer-downstream-orchestration.T22 — Update architecture documentation**
+- [x] **transfer-downstream-orchestration.T23 — Create ADR only for significant new orchestration/integration architecture**
+- [x] **transfer-downstream-orchestration.T24 — Run feature traceability and Gate 2 readiness review**
+
+---
+
 ## Derived From
 
 - `.ai-context/specs/transfer-downstream-orchestration.spec.md`
@@ -358,7 +389,7 @@ Expose the specification-defined API for starting downstream processing.
 Implement:
 
 ```text
-POST /api/internal-transfer/requests/{requestId}/orchestration
+POST /api/v1/internal-transfers/{requestId}/orchestration
 ```
 
 Conform to the `202 Accepted` response containing:
@@ -643,7 +674,7 @@ Expose the specification-defined contract for recording downstream activity outc
 Implement:
 
 ```text
-PATCH /api/internal-transfer/requests/{requestId}/activities/{activity}
+PATCH /api/v1/internal-transfers/{requestId}/activities/{activity}
 ```
 
 Payload:

@@ -10,6 +10,8 @@ Approved v1.3 — the employee's current details added to the options contract 2
 (v1.2: same-assignment prevention and approval-route determination, 2026-09-18;
 v1.1: Gate 1 decisions resolved, 2026-09-16)
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/employee-transfer-request.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ### v1.3 revision summary
 
 `currentAssignment` on API01 gained the employee's own name, employee ID, employment status and the
@@ -42,7 +44,7 @@ Nothing else about request creation changes.
 
 ## Linked BRD
 
-`.ai-context/BRD.md`
+`.ai-context/BRD.md#BRD-005`
 
 Related business requirement: Employee Internal Transfer Digital Journey.
 
@@ -77,8 +79,8 @@ Approval processing, downstream fulfilment and consolidated progress tracking ar
 ### Related Specs
 
 - `.ai-context/specs/transfer-approval-workflow.spec.md`
-- `.ai-context/specs/transfer-downstream-fulfilment.spec.md`
-- `.ai-context/specs/transfer-progress-tracking.spec.md`
+- `.ai-context/specs/transfer-downstream-orchestration.spec.md`
+- `.ai-context/specs/transfer-status-tracking.spec.md`
 
 ---
 
@@ -417,7 +419,8 @@ is missing so the employee knows who to contact, and nothing more.
 | 400 | Required data missing or invalid | Field-level validation errors |
 | 400 | Proposed location, department and role are all unchanged | `UNCHANGED_ASSIGNMENT` with all three fields named |
 | 401 | Employee is not authenticated | Authentication error |
-| 403 | Employee is not eligible/authorised to initiate transfer | Authorisation error |
+| 403 | The portal identity maps to no employee record | `EMPLOYEE_CONTEXT_REQUIRED` — "You are not permitted to use the Internal Transfer journey" |
+| 403 | `Employment Status` is not `ACTIVE` (Gate 1 decision 1) | `EMPLOYEE_NOT_ELIGIBLE` — "You are not currently eligible to initiate an internal transfer" |
 | 404 | Selected organisational reference does not exist | Reference validation error |
 | 409 | Employee already has an active transfer request | Active-request conflict |
 | 409 | The applicable approval route has no reachable approver | `APPROVER_UNAVAILABLE` |

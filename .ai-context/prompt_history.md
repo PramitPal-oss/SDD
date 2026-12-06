@@ -293,6 +293,46 @@ employees and 5 transfer requests, and that data was not destroyed to test a scr
 
 ---
 
+## Sunday, 6 December 2026 — Aligning the artefacts to the code and the INT SDD blueprint
+
+### 21.1 — Update the BRD, specs, plans and tasks against the code and the blueprint
+
+> Update the BRD, specs, plans and tasks as per the code and the INT SDD Blueprint V1.0.
+
+**Done:** read the 43-page blueprint, then compared every artefact with its templates and ID scheme, and the API,
+error codes and recent commits with the specs. The result is in `status.md` (2026-12-06). The changes, by kind:
+
+- **Structure to the blueprint** — `plan/` → `plans/`, `task/` → `tasks/`, `adr/` → `decisions/`; references updated
+  everywhere except this log, which keeps its historical paths. `status.md` created.
+- **Specs that had drifted from the code** — four documented `/api/internal-transfer/requests/...`, superseded at Gate 1;
+  `EMPLOYEE_CONTEXT_REQUIRED` and `EMPLOYEE_NOT_ELIGIBLE` existed only in code; "Draft v1.0" footers and warnings
+  survived in three Approved specs and their test-case files.
+- **Behaviour with no spec** — the approval banner (`pendingWith: null`, tone) and the scroll-and-focus of the opened
+  employee record, both from the 20th, are now `transfer-approval-workflow.AC17` and
+  `employee-organisation-mapping.AC19` as **Drafts awaiting Gate 1**; the reset script is a new `demo-data-reset` spec,
+  plan, tasks and test cases, also Draft. BRD R3 adds BR-037, AS-019 and the register entry.
+- **Plans** — six plans lacked the rate-limit decision constitution §5 requires, and a `Status`.
+- **Tasks** — checkbox boards added; stale status lines fixed (approval T01–T32, mapping T01–T17); two task-ID
+  collisions renumbered (`employee-transfer-request` T14/T15 → T21/T22; `transfer-status-tracking` T16/T17 → T25/T26).
+
+**Found, and worth keeping:** commit `22a0e23` had been written through a shell that treated backtick-letter pairs as
+escape sequences. `` `f `` became a form feed, `` `a `` a bell, `` `r `` a carriage return and `` `t `` a tab, so
+identifiers in 12 plan, task and test-case files lost their first letter (`indEmployeeByPortalUserId`, `pproval_route`)
+and ```` ```text ```` fences collapsed to a lone backtick. Nothing failed — the files render — which is why it survived.
+Repaired by restoring the swallowed letter and fence; the inline code formatting around the *other* identifiers in
+those R2 paragraphs was lost the same way and was not restored.
+
+**Verified:** `npm ci`, then typecheck clean, 377 API tests (33 suites) and 84 web tests (8 files) green. These
+confirm the code was healthy when the documents were corrected; they do not test the documents.
+
+**Not verified, and not changed:** the `demo-data-reset` script was not run (it deletes every employee); the Gate 2
+state of every spec; the concurrent-double-submit `500` from 20.6, which is still open. No source code was edited.
+
+**Files:** `.ai-context/` (all artefact folders, `BRD.md`, `architecture.md`, `status.md`); path references in the
+README, `docker-compose.yml`, two migrations' comments and two source comments.
+
+---
+
 ## What the log shows
 
 - **Specification before code.** The 18th moved BRD → ADR → spec → plan → migration → code, and the

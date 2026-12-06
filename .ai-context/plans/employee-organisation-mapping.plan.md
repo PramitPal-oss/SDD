@@ -6,7 +6,7 @@
 
 ## Status
 
-Implemented — T01–T12 complete, RED/GREEN evidence captured 2026-09-18.
+Implemented — T01–T17 complete (T01–T12 RED/GREEN evidence captured 2026-09-18; T13–T17 are the v1.1 tasks). T18 (v1.2 Draft) is implemented ahead of Gate 1.
 
 ## Derived From
 
@@ -18,10 +18,10 @@ Implemented — T01–T12 complete, RED/GREEN evidence captured 2026-09-18.
 - `.ai-context/constitution.md`
 - `.ai-context/architecture.md`
 - `.ai-context/data-model.md`
-- `.ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`
+- `.ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md`
 - `.ai-context/specs/employee-data-access-control.spec.md`
 - `.ai-context/specs/employee-data-import.spec.md`
-- `.ai-context/plan/employee-data-import.plan.md`
+- `.ai-context/plans/employee-data-import.plan.md`
 - `.ai-context/specs/transfer-approval-workflow.spec.md`
 
 ---

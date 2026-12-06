@@ -6,7 +6,47 @@
 
 ## Status
 
-Implemented — T01–T23 complete, RED/GREEN evidence captured, verified against live PostgreSQL on 2026-09-16.
+Implemented — T01–T32 complete (T01–T23 verified against live PostgreSQL on 2026-09-16; T24–T32 are the R2 tasks of 2026-09-18). T33 is implemented ahead of Gate 1 and retro-documented (spec v1.3 Draft).
+
+## Task Board
+
+Task state is tracked here, in the file (blueprint §21.1: *Not Started / In Progress / In Review / Merged*). `[x]` means implemented **and** its mapped tests are green.
+
+- [x] **transfer-approval-workflow.T01 — Define controlled workflow states and transitions** — Acceptance: transfer-approval-workflow.AC1, transfer-approval-workflow.AC3, transfer-approval-workflow.AC4, transfer-approval-workflow.AC6, transfer-approval-workflow.AC7, transfer-approval-workflow.AC9
+- [x] **transfer-approval-workflow.T02 — Add approval action/history persistence** — Acceptance: transfer-approval-workflow.AC3, transfer-approval-workflow.AC4, transfer-approval-workflow.AC6, transfer-approval-workflow.AC7, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T03 — Add workflow database constraints and query indexes** — Acceptance: transfer-approval-workflow.AC9, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T04 — Implement Manager approver resolution** — Acceptance: transfer-approval-workflow.AC1, transfer-approval-workflow.AC2, transfer-approval-workflow.AC8
+- [x] **transfer-approval-workflow.T05 — Implement HR actor/permission resolution** — Acceptance: transfer-approval-workflow.AC5, transfer-approval-workflow.AC6, transfer-approval-workflow.AC7, transfer-approval-workflow.AC8
+- [x] **transfer-approval-workflow.T06 — Implement backend approval authorization guard** — Acceptance: transfer-approval-workflow.AC2, transfer-approval-workflow.AC5, transfer-approval-workflow.AC8, transfer-approval-workflow.AC9
+- [x] **transfer-approval-workflow.T07 — Route submitted request to Manager approval** — Acceptance: transfer-approval-workflow.AC1
+- [x] **transfer-approval-workflow.T08 — Implement Manager approval** — Acceptance: transfer-approval-workflow.AC3, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T09 — Implement Manager rejection** — Acceptance: transfer-approval-workflow.AC4, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T10 — Implement HR approval** — Acceptance: transfer-approval-workflow.AC5, transfer-approval-workflow.AC6, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T11 — Implement HR rejection** — Acceptance: transfer-approval-workflow.AC7, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T12 — Make workflow decision persistence atomic** — Acceptance: transfer-approval-workflow.AC3, transfer-approval-workflow.AC4, transfer-approval-workflow.AC6, transfer-approval-workflow.AC7, transfer-approval-workflow.AC9, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T13 — Prevent duplicate and stale approval actions** — Acceptance: transfer-approval-workflow.AC8, transfer-approval-workflow.AC9
+- [x] **transfer-approval-workflow.T14 — Implement approval review API** — Acceptance: transfer-approval-workflow.AC2, transfer-approval-workflow.AC5, transfer-approval-workflow.AC8
+- [x] **transfer-approval-workflow.T15 — Implement approval decision API** — Acceptance: transfer-approval-workflow.AC3, transfer-approval-workflow.AC6, transfer-approval-workflow.AC8, transfer-approval-workflow.AC9, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T16 — Implement rejection API** — Acceptance: transfer-approval-workflow.AC4, transfer-approval-workflow.AC7, transfer-approval-workflow.AC8, transfer-approval-workflow.AC9, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T17 — Build approval review screen** — Acceptance: transfer-approval-workflow.AC2, transfer-approval-workflow.AC5
+- [x] **transfer-approval-workflow.T18 — Build Approve action UI** — Acceptance: transfer-approval-workflow.AC3, transfer-approval-workflow.AC6, transfer-approval-workflow.AC8, transfer-approval-workflow.AC9
+- [x] **transfer-approval-workflow.T19 — Build Reject action UI and mandatory comment validation** — Acceptance: transfer-approval-workflow.AC4, transfer-approval-workflow.AC7, transfer-approval-workflow.AC8, transfer-approval-workflow.AC9
+- [x] **transfer-approval-workflow.T20 — Validate security and privilege-escalation scenarios** — Acceptance: transfer-approval-workflow.AC8, transfer-approval-workflow.AC9, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T21 — Complete failure, concurrency and atomicity validation** — Acceptance: transfer-approval-workflow.AC4, transfer-approval-workflow.AC7, transfer-approval-workflow.AC8, transfer-approval-workflow.AC9, transfer-approval-workflow.AC10
+- [x] **transfer-approval-workflow.T22 — Update architecture documentation**
+- [x] **transfer-approval-workflow.T23 — Final traceability and Gate 2 preparation**
+- [x] **transfer-approval-workflow.T24 — Route table and route-aware transitions** — Acceptance: transfer-approval-workflow.AC11
+- [x] **transfer-approval-workflow.T25 — Schema for the escalated stage** — Acceptance: transfer-approval-workflow.AC11, transfer-approval-workflow.AC9
+- [x] **transfer-approval-workflow.T26 — Scoped HR approver** — Acceptance: transfer-approval-workflow.AC12
+- [x] **transfer-approval-workflow.T27 — Organisation-level approval stage** — Acceptance: transfer-approval-workflow.AC14
+- [x] **transfer-approval-workflow.T28 — Self-approval and circular-approval prevention** — Acceptance: transfer-approval-workflow.AC13
+- [x] **transfer-approval-workflow.T29 — Route-aware submission routing** — Acceptance: transfer-approval-workflow.AC11
+- [x] **transfer-approval-workflow.T30 — Scoped pending-approval queues** — Acceptance: transfer-approval-workflow.AC15
+- [x] **transfer-approval-workflow.T31 — Approval history exposure** — Acceptance: transfer-approval-workflow.AC10, transfer-approval-workflow.AC16
+- [x] **transfer-approval-workflow.T32 — Approver-facing organisational context** — Acceptance: transfer-approval-workflow.AC2, transfer-approval-workflow.AC11
+- [ ] **transfer-approval-workflow.T33 — Decision outcome reporting** — Acceptance: transfer-approval-workflow.AC17 — *implemented ahead of Gate 1; `UT28` not yet written*
+
+---
 
 ## Derived From
 
@@ -752,7 +792,7 @@ Implement the read API used by the currently authorised approver.
 
 **API**
 
-`GET /api/internal-transfer/requests/{requestId}/approval`
+`GET /api/v1/internal-transfers/{requestId}/approval`
 
 **Scope**
 
@@ -801,7 +841,7 @@ Implement the approval endpoint exactly as specified.
 
 **API**
 
-`POST /api/internal-transfer/requests/{requestId}/approval`
+`POST /api/v1/internal-transfers/{requestId}/approval`
 
 **Scope**
 
@@ -860,7 +900,7 @@ Implement the rejection endpoint exactly as specified.
 
 **API**
 
-`POST /api/internal-transfer/requests/{requestId}/rejection`
+`POST /api/v1/internal-transfers/{requestId}/rejection`
 
 **Scope**
 
@@ -1326,8 +1366,8 @@ These belong to other specifications or future requirements.
 
 # Revision R2 — Role-Dependent Approval Routes (2026-09-18)
 
-Derived from 	ransfer-approval-workflow.spec.md v1.2 and
-	ransfer-approval-workflow.plan.md "Revision R2".
+Derived from transfer-approval-workflow.spec.md v1.2 and
+transfer-approval-workflow.plan.md "Revision R2".
 
 ## Additional Task Execution Rules for R2
 
@@ -1347,9 +1387,9 @@ Replace the single transition map with a route table, and derive transitions fro
 **Scope**
 
 - ROUTE_SEQUENCE for STANDARD, MANAGER_TRANSFER and HR_TRANSFER.
-- outeForSubjectRoles, stagesForRoute, entryStatusFor, and route-aware
-  isTransitionAllowed, ssertTransition and 
-extStatusFor.
+- `routeForSubjectRoles`, stagesForRoute, entryStatusFor, and route-aware
+  isTransitionAllowed, `assertTransition` and
+  `nextStatusFor`.
 - PENDING_CRO_APPROVAL → pending role CRO, stage CRO_APPROVAL.
 - APPROVED → IN_PROGRESS → COMPLETED stay declared here, owned by orchestration.
 
@@ -1367,11 +1407,11 @@ Let the database hold the escalated status, stage and actor.
 **Scope**
 
 - employee_transfer_requests.status check constraint gains PENDING_CRO_APPROVAL.
-- pproval_route column, constrained to the three routes.
+- `approval_route` column, constrained to the three routes.
 - current_hr_employee_id, current_hrvp_employee_id approver snapshot, with
-  	ransfer_requests_hr_idx and (approval_route, status) indexes.
-- 	ransfer_approval_actions.stage gains CRO_APPROVAL; ctor_role gains HRVP and CRO.
-- pproval_actions_one_decision_per_stage continues to cover every stage, including the new one.
+  transfer_requests_hr_idx and (approval_route, status) indexes.
+- transfer_approval_actions.stage gains CRO_APPROVAL; `actor_role` gains HRVP and CRO.
+- `approval_actions_one_decision_per_stage` continues to cover every stage, including the new one.
 
 - **Acceptance Mapping** — AC11, AC9
 - **Done when** the escalated status, stage and actor roles persist, and a second final decision on
@@ -1419,7 +1459,7 @@ Refuse an approver who is the subject, or who reports to the subject.
 **Scope**
 
 - The existing self-approval refusal gains the explicit code SELF_APPROVAL_FORBIDDEN.
-- eportsTo(actor, subject) — a recursive walk up the actor's reporting line, depth-bounded as a
+- `reportsTo(actor, subject)` — a recursive walk up the actor's reporting line, depth-bounded as a
   safety net against a cycle in master data — refuses with CIRCULAR_APPROVAL_FORBIDDEN.
 - Applied at **every** stage, not only the HR stage.
 
@@ -1436,7 +1476,7 @@ Route a committed submission into the first stage of its own route.
 
 **Scope**
 
-outeSubmitted reads the request's pproval_route FOR UPDATE, derives the entry status from it
+`routeSubmitted` reads the request's `approval_route` FOR UPDATE, derives the entry status from it
 and records the ROUTE action with that status. Still idempotent: it applies only to a request still
 in SUBMITTED.
 
@@ -1453,7 +1493,7 @@ Show an approver only the requests they are the named approver for.
 
 Scope the HR clause to current_hr_employee_id or current_hrvp_employee_id; add the escalated
 clause for CRO holders; keep the manager clause; keep excluding the actor's own request. Include
-pprovalRoute in each entry.
+`approvalRoute` in each entry.
 
 - **Acceptance Mapping** — AC15
 - **Spec Test Mapping** — UT26
@@ -1483,7 +1523,7 @@ Give an approver the organisational mapping they need to judge a request.
 
 **Scope**
 
-Add pprovalRoute, employee.currentManager, employee.assignedHr and hrApprovalCompleted to
+Add `approvalRoute`, employee.currentManager, employee.assignedHr and hrApprovalCompleted to
 the approval view, and route labels to the approvals screen.
 
 - **Acceptance Mapping** — AC2, AC11
@@ -1494,3 +1534,31 @@ the approval view, and route labels to the approvals screen.
 Explicit persisted state, the status-conditional update that makes concurrent and stale decisions
 safe, the append-only history, one final decision per stage, mandatory rejection comments, and the
 transactional coupling of status and history. Their tests remain green.
+
+---
+
+# Revision v1.3 — Decision Outcome Reporting (retro-documented 2026-12-06)
+
+Derived from `transfer-approval-workflow.spec.md` v1.3 (**Draft — pending Gate 1**).
+
+## transfer-approval-workflow.T33 — Decision outcome reporting
+
+**Status:** Implemented ahead of Gate 1 (commits `efbed0e`, `293c562`). **Retro-documented**: no RED run
+was captured for this task, so it does not meet the constitution's test-first rule (§4) and must not be
+presented as if it did.
+
+**Objective**
+
+Report a decision's outcome accurately: success tone for an approval, alert tone for a rejection or a
+failure, and a sentence of its own when the final approver leaves nobody pending.
+
+**Scope**
+
+- `ApprovalPage` carries a tone with each banner message.
+- `pendingWith: null` from API02 renders as "fully approved", never as "pending with null".
+- `409` closes the opened request and refreshes the queue; `401`/`403` show the server's message.
+
+- **Acceptance Mapping** — AC17
+- **Spec Test Mapping** — UT27, UT28
+- **Done when** `UT27` and `UT28` are GREEN. `UT27` is; `UT28` (tone) is **not yet written**. The task is
+  therefore *Implemented, not Done*.

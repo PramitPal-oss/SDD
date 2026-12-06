@@ -231,5 +231,5 @@ more than one holder. A second table would add a way for the two to disagree. Re
 - `.ai-context/data-model.md`
 - `.ai-context/specs/employee-organisation-mapping.spec.md`
 - `.ai-context/specs/employee-data-access-control.spec.md`
-- `.ai-context/adr/ADR-0001-portal-session-authentication.md` — supplies the identity and the
+- `.ai-context/decisions/ADR-0001-portal-session-authentication.md` — supplies the identity and the
   persisted role/permission model this ADR extends.

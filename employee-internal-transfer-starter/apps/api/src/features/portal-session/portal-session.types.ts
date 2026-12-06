@@ -2,7 +2,7 @@
  * Portal authentication types.
  *
  * See .ai-context/specs/portal-authentication.spec.md and
- * .ai-context/adr/ADR-0001-portal-session-authentication.md.
+ * .ai-context/decisions/ADR-0001-portal-session-authentication.md.
  */
 
 /** An entry on the sign-in screen. Deliberately minimal: name, identifier and roles only. */

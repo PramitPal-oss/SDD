@@ -12,6 +12,8 @@
 
 ## Source Status Warning
 
+> **Superseded 2026-12-06.** The source specification is now **Approved v1.2**; its Gate 1 questions were answered on 2026-09-16. The warning below is retained as history — the decision-dependent scenarios in this file are no longer conditional.
+
 The source specification is **Draft v1.0** and contains unresolved Gate 1 decisions around presentation detail, downstream visibility, rejection/failure wording, timestamps, history retention, SLA information, and applicability rules.
 
 This test file therefore:
@@ -197,7 +199,7 @@ Approved stage states:
 
 # 5. API02 — Employee Transfer History
 
-**Contract:** `GET /api/internal-transfer/requests`
+**Contract:** `GET /api/v1/internal-transfers`
 
 ## transfer-status-tracking.TC-API02-01 — One request
 
@@ -247,7 +249,7 @@ Approved stage states:
 
 # 6. API01 — Transfer Status Detail
 
-**Contract:** `GET /api/internal-transfer/requests/{requestId}/status`
+**Contract:** `GET /api/v1/internal-transfers/{requestId}/status`
 
 ## transfer-status-tracking.TC-API01-01 — Success
 
@@ -911,25 +913,25 @@ Cross-feature full-journey tests belong in `.ai-context/test_cases/_integration.
 
 # Revision R2 — Stakeholder Access and Route-Aware Stages (2026-09-18)
 
-Derived from 	ransfer-status-tracking.spec.md v1.2.
+Derived from transfer-status-tracking.spec.md v1.2.
 
 ## Spec-derived cases
 
 | Test ID | Level | Maps to AC | Scenario | Expected |
 |---|---|---|---|---|
-| 	ransfer-status-tracking.UT16 | API | AC13 | Reporting manager, assigned HR, department HRVP and organisation-level authority each request the journey | 200 each, with the correct ccessBasis |
-| 	ransfer-status-tracking.UT17 | Security/API | AC11 | Manager of another team, HR user of another department, unrelated employee, employee-data administrator, or an identity with no employee record | 403; no journey content in the body |
-| 	ransfer-status-tracking.UT18 | Composition | AC14 | Manager transfer route viewed | Manager Review NOT_REQUIRED; HR Validation pending |
-| 	ransfer-status-tracking.UT19 | Composition | AC14 | HR transfer route viewed | HR Validation NOT_REQUIRED; Manager Review pending |
-| 	ransfer-status-tracking.UT20 | Composition | AC14 | Escalated stage pending | Organisation-Level Authority is the pending stakeholder |
-| 	ransfer-status-tracking.UT21 | Composition | AC9, AC14 | Escalated route approved and completed | Both applicable approval stages completed; nothing pending |
+| transfer-status-tracking.UT16 | API | AC13 | Reporting manager, assigned HR, department HRVP and organisation-level authority each request the journey | 200 each, with the correct `accessBasis` |
+| transfer-status-tracking.UT17 | Security/API | AC11 | Manager of another team, HR user of another department, unrelated employee, employee-data administrator, or an identity with no employee record | 403; no journey content in the body |
+| transfer-status-tracking.UT18 | Composition | AC14 | Manager transfer route viewed | Manager Review NOT_REQUIRED; HR Validation pending |
+| transfer-status-tracking.UT19 | Composition | AC14 | HR transfer route viewed | HR Validation NOT_REQUIRED; Manager Review pending |
+| transfer-status-tracking.UT20 | Composition | AC14 | Escalated stage pending | Organisation-Level Authority is the pending stakeholder |
+| transfer-status-tracking.UT21 | Composition | AC9, AC14 | Escalated route approved and completed | Both applicable approval stages completed; nothing pending |
 
 ## Access coverage
 
 ## TC-ACC-01 — The subject still reads their own journey
 
 - **Maps to:** AC13
-- 200 with ccessBasis: SELF
+- 200 with `accessBasis`: SELF
 - **Rationale:** the access rule was widened, and the first thing to prove is that the original
   reader did not lose access.
 
@@ -937,7 +939,7 @@ Derived from 	ransfer-status-tracking.spec.md v1.2.
 
 - **Maps to:** AC13
 - Parameterised over the reporting manager, the assigned HR, the department HRVP and the authority:
-  200, and ccessBasis matches the relationship
+  200, and `accessBasis` matches the relationship
 - **Rationale:** asserting the basis means a decision that grants access for the *wrong* reason
   fails, not just one that refuses wrongly.
 
@@ -1017,7 +1019,7 @@ Derived from 	ransfer-status-tracking.spec.md v1.2.
 ## TC-STAGE-07 — The route is reported
 
 - **Maps to:** AC14
-- The response carries pprovalRoute, so the journey is explainable to the employee rather than
+- The response carries `approvalRoute`, so the journey is explainable to the employee rather than
   appearing to skip a stage.
 
 ## TC-STAGE-08 — Self-consistency on every route

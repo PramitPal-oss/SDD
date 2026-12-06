@@ -18,6 +18,29 @@ Implemented — Gate 1 decisions resolved and automated RED/GREEN verification c
 
 ---
 
+## Task Board
+
+Task state is tracked here, in the file (blueprint §21.1: *Not Started / In Progress / In Review / Merged*). `[x]` means implemented **and** its mapped tests are green.
+
+- [x] **employee-data-import.T01 — Establish Employee and Organisational Persistence Model** — Acceptance: employee-data-import.AC8, employee-data-import.AC9
+- [x] **employee-data-import.T02 — Implement Excel File Parsing and Structural Validation** — Acceptance: employee-data-import.AC1, employee-data-import.AC3
+- [x] **employee-data-import.T03 — Implement Employee Row and Duplicate Validation** — Acceptance: employee-data-import.AC4, employee-data-import.AC5
+- [x] **employee-data-import.T04 — Implement Organisational Reference Resolution** — Acceptance: employee-data-import.AC6, employee-data-import.AC9
+- [x] **employee-data-import.T05 — Implement Atomic Employee Import Persistence** — Acceptance: employee-data-import.AC7, employee-data-import.AC8, employee-data-import.AC10
+- [x] **employee-data-import.T06 — Implement Authenticated Employee Import API** — Acceptance: employee-data-import.AC1, employee-data-import.AC2, employee-data-import.AC3, employee-data-import.AC4, employee-data-import.AC5, employee-data-import.AC6, employee-data-import.AC7, employee-data-import.AC8, employee-data-import.AC10
+- [x] **employee-data-import.T07 — Implement Employee Import Frontend** — Acceptance: employee-data-import.AC1, employee-data-import.AC2, employee-data-import.AC3, employee-data-import.AC4, employee-data-import.AC5, employee-data-import.AC6, employee-data-import.AC8
+- [x] **employee-data-import.T08 — Implement Safe Import Audit and Operational Logging** — Acceptance: employee-data-import.AC10
+- [x] **employee-data-import.T09 — Validate End-to-End Import and Update Architecture Documentation** — Acceptance: employee-data-import.AC1, employee-data-import.AC2, employee-data-import.AC3, employee-data-import.AC4, employee-data-import.AC5, employee-data-import.AC6, employee-data-import.AC7, employee-data-import.AC8, employee-data-import.AC9, employee-data-import.AC10
+- [x] **employee-data-import.T10 — Implement Standard Excel Template Download** — Acceptance: employee-data-import.AC2, employee-data-import.AC11
+- [x] **employee-data-import.T11 — Organisational columns in the workbook contract** — Acceptance: employee-data-import.AC12
+- [x] **employee-data-import.T12 — Organisational reference validation** — Acceptance: employee-data-import.AC13
+- [x] **employee-data-import.T13 — Relationship consistency validation** — Acceptance: employee-data-import.AC14
+- [x] **employee-data-import.T14 — Portal role grants** — Acceptance: employee-data-import.AC15
+- [x] **employee-data-import.T15 — Department HR mapping persistence** — Acceptance: employee-data-import.AC16
+- [x] **employee-data-import.T16 — Template and sample dataset** — Acceptance: employee-data-import.AC11, employee-data-import.AC12, employee-data-import.AC16
+
+---
+
 ## Task Execution Rules
 
 - Tasks must be executed in sequence unless a dependency explicitly allows otherwise.

@@ -7,8 +7,8 @@
 ## Derived From
 
 - `.ai-context/specs/portal-authentication.spec.md`
-- `.ai-context/plan/portal-authentication.plan.md`
-- `.ai-context/task/portal-authentication.tasks.md`
+- `.ai-context/plans/portal-authentication.plan.md`
+- `.ai-context/tasks/portal-authentication.tasks.md`
 
 ## Purpose
 

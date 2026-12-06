@@ -16,6 +16,8 @@ The naming mismatch previously present in these artefacts (Spec ID `transfer-com
 
 ## Source Status Warning
 
+> **Superseded 2026-12-06.** The source specification is now **Approved v1.2**; its Gate 1 questions were answered on 2026-09-16. The warning below is retained as history — the decision-dependent scenarios in this file are no longer conditional.
+
 The source specification is **Draft v1.0** and explicitly contains unresolved Gate 1 business decisions.
 
 Therefore this file:
@@ -132,7 +134,7 @@ Therefore this file:
 
 **API:** `transfer-completion-notification.API01`
 
-`GET /api/internal-transfer/requests/{requestId}/confirmation`
+`GET /api/v1/internal-transfers/{requestId}/confirmation`
 
 ## transfer-completion-notification.TC-API01-01 — Success
 
@@ -199,7 +201,7 @@ Therefore this file:
 
 **API:** `transfer-completion-notification.API02`
 
-`POST /api/internal-transfer/requests/{requestId}/notifications/completion`
+`POST /api/v1/internal-transfers/{requestId}/notifications/completion`
 
 ## transfer-completion-notification.TC-API02-01 — Eligible completed transfer
 
@@ -776,28 +778,28 @@ This test-case file is complete when:
 
 # Revision R2 — Stakeholder Access to the Confirmation (2026-09-18)
 
-Derived from 	ransfer-completion-notification.spec.md v1.2.
+Derived from transfer-completion-notification.spec.md v1.2.
 
 ## Spec-derived cases
 
 | Test ID | Level | Maps to AC | Scenario | Expected |
 |---|---|---|---|---|
-| 	ransfer-completion-notification.UT15 | API | AC12 | Reporting manager, assigned HR and organisation-level authority each request the confirmation | 200 each, with the correct ccessBasis |
-| 	ransfer-completion-notification.UT16 | Security/API | AC9 | An unrelated viewer requests the confirmation of a transfer that has **not** completed | 403, not 409 |
+| transfer-completion-notification.UT15 | API | AC12 | Reporting manager, assigned HR and organisation-level authority each request the confirmation | 200 each, with the correct `accessBasis` |
+| transfer-completion-notification.UT16 | Security/API | AC9 | An unrelated viewer requests the confirmation of a transfer that has **not** completed | 403, not 409 |
 
 ## Access coverage
 
 ## TC-ACC-01 — The subject still reads their own confirmation
 
 - **Maps to:** AC4, AC12
-- 200 with ccessBasis: SELF, and the approved department, location, role and effective date
+- 200 with `accessBasis`: SELF, and the approved department, location, role and effective date
   unchanged from v1.1.
 
 ## TC-ACC-02 — Each stakeholder reads it, with the right reason
 
 - **Maps to:** AC12
 - Parameterised over the reporting manager, the assigned HR and the organisation-level authority:
-  200, and ccessBasis matches the relationship.
+  200, and `accessBasis` matches the relationship.
 
 ## TC-ACC-03 — An unrelated viewer is refused, and nothing leaks
 
@@ -822,7 +824,7 @@ Derived from 	ransfer-completion-notification.spec.md v1.2.
 ## TC-ACC-06 — The operational endpoint keeps its own guard
 
 - **Maps to:** AC10 of employee-data-access-control
-- The completion-notification endpoint remains behind 	ransfer.orchestrate
+- The completion-notification endpoint remains behind transfer.orchestrate
 - **And** the organisation-level authority, holding organisation-wide read, receives 403 from it.
 
 ## Revised expectations

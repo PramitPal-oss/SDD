@@ -8,9 +8,11 @@
 
 Approved v1.0 — Gate 1 decisions resolved 2026-09-18
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/employee-data-access-control.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ## Linked BRD
 
-`.ai-context/BRD.md` — Revision R2: BR-034, BR-035; BUS-RULE-030, BUS-RULE-033.
+`.ai-context/BRD.md#BRD-004` — Revision R2: BR-034, BR-035; BUS-RULE-030, BUS-RULE-033.
 Also constrains BUS-RULE-019 through BRD §17.2 CR-008.
 
 ---
@@ -53,7 +55,7 @@ The worked example from the requirement:
 - `.ai-context/specs/employee-organisation-mapping.spec.md` — establishes the relationships this
   specification authorises against
 - `.ai-context/specs/portal-authentication.spec.md` — supplies the identity and the persisted roles
-- `.ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md` D4
+- `.ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md` D4
 
 ### Applies to
 

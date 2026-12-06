@@ -7,8 +7,8 @@
 ## Derived From
 
 - `.ai-context/specs/employee-organisation-mapping.spec.md`
-- `.ai-context/plan/employee-organisation-mapping.plan.md`
-- `.ai-context/task/employee-organisation-mapping.tasks.md`
+- `.ai-context/plans/employee-organisation-mapping.plan.md`
+- `.ai-context/tasks/employee-organisation-mapping.tasks.md`
 
 ## Test-First Rules
 
@@ -471,3 +471,17 @@ asserting the SQL a repository issues, and the parameters it binds.
 - The accounts projection is unchanged: name, identifier and roles, and nothing else.
 - Employee-data access decisions are unchanged; search narrows a scoped set, it never widens it.
 - The date value remains an ISO `yyyy-MM-dd` string in both directions.
+
+---
+
+## Revision v1.2 — the opened record is brought into view (spec Draft v1.2, pending Gate 1)
+
+Derived from `employee-organisation-mapping.spec.md` AC19.
+
+| ID | Layer | Maps to AC | Scenario | Expected | State |
+|---|---|---|---|---|---|
+| employee-organisation-mapping.UT40 | Frontend | AC19 | Viewer opens an employee record from the list | The record is scrolled into view and holds keyboard focus | **Not written** |
+| employee-organisation-mapping.UT41 | Frontend | AC19 | The user prefers reduced motion | The scroll is not animated (`behavior: 'auto'`) | **Not written** |
+
+Manual check until the tests exist: sign in as a user responsible for many employees, open one from the
+bottom of the list, and confirm the record is on screen and Tab continues from inside it.

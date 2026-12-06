@@ -78,7 +78,7 @@ The architecture intentionally keeps external systems behind integration boundar
 - React Router
 - TanStack Query
 - Axios
-- Tailwind CSS (styling) — see `adr/ADR-0002-tailwind-shadcn-design-system.md`
+- Tailwind CSS (styling) — see `decisions/ADR-0002-tailwind-shadcn-design-system.md`
 - shadcn/ui components, vendored into `src/components/ui/` and built on Radix UI primitives
 
 ### Responsibilities
@@ -257,7 +257,7 @@ the request.
 
 ### Portal Session Authentication
 
-Established by `adr/ADR-0001-portal-session-authentication.md` under the `constitution.md` §5
+Established by `decisions/ADR-0001-portal-session-authentication.md` under the `constitution.md` §5
 provision for the project explicitly establishing another mechanism. It exists so the journey can be
 demonstrated where no hosting portal is present.
 
@@ -1083,7 +1083,7 @@ The full chain — import → submit → manager approval → HR approval → do
 
 Implemented inside the existing API and web applications. No new service or datastore was
 introduced; PostgreSQL remains the system of record. See
-`adr/ADR-0001-portal-session-authentication.md` and
+`decisions/ADR-0001-portal-session-authentication.md` and
 `specs/portal-authentication.spec.md`.
 
 ### 26.1 API surface
@@ -1148,7 +1148,7 @@ refused.
 
 ## 27. Design System — Implemented Design
 
-Established by `adr/ADR-0002-tailwind-shadcn-design-system.md`.
+Established by `decisions/ADR-0002-tailwind-shadcn-design-system.md`.
 
 ```text
 apps/web/src/
@@ -1172,7 +1172,7 @@ user-observable behaviour — is unchanged.
 
 ## 28. Employee Organisational Mapping — Implemented Design
 
-Established by `adr/ADR-0003-organisation-mapping-and-escalated-approvals.md`. Implemented inside
+Established by `decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md`. Implemented inside
 the existing API and web applications; PostgreSQL remains the system of record and no new service,
 datastore or broker was introduced.
 
@@ -1395,3 +1395,31 @@ does not use as `NOT_REQUIRED` rather than omitting it, reusing the representati
 non-applicable downstream activities. The stage order is fixed across routes, so the journey keeps
 one shape whoever is looking at it. `stagesForRoute` is imported from the approval feature, so the
 journey cannot describe a route the workflow does not implement.
+
+---
+
+## 31. Demo Data Reset — Implemented Design
+
+Specified retroactively by `specs/demo-data-reset.spec.md` (Draft); planned in `plans/demo-data-reset.plan.md`.
+
+A local demonstration tool, not part of the product. It returns the database to an empty organisation so the
+employee import can be shown live and repeated. It adds no service, datastore, dependency or endpoint.
+
+```text
+npm run demo:reset -w apps/api            dry run — counts only, changes nothing
+npm run demo:reset -w apps/api -- --yes   performs the reset
+```
+
+| Part | File |
+|---|---|
+| Reset SQL — one transaction | `apps/api/scripts/reset-demo-data.sql` |
+| Wrapper — local-host guard, dry run, counts | `apps/api/scripts/reset-demo-data.ts` |
+
+It empties eight tables, restarts `transfer_request_number_seq`, keeps reference data and roles, and re-seeds the
+Super Administrator `E900` exactly as migration 009 does. `TRUNCATE` names every table and does not use `CASCADE`, so a
+future table with a foreign key into the set fails the reset instead of being emptied. The demo organisation of
+migrations 007 and 012 is deliberately not restored: it and the sample workbook each claim an HR for the same
+departments, and loading both fails the import with `HR_ASSIGNMENT_CONFLICT`.
+
+**Not verified.** The script has no automated test and has never been executed; only its assumptions were checked, with
+read-only queries (`prompt_history.md` 20.7). The guard trusts the hostname in `DATABASE_URL`.

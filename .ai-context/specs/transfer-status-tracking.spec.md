@@ -9,6 +9,8 @@
 Approved v1.2 — stakeholder access and route-aware stages added 2026-09-18
 (v1.1: Gate 1 decisions resolved 2026-09-16)
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/transfer-status-tracking.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ### v1.2 revision summary
 
 Two changes, both driven by BRD R2:
@@ -27,7 +29,7 @@ presentation, the data-minimisation rules, the downstream stage representation �
 
 ## Linked BRD
 
-`.ai-context/BRD.md` — Employee Internal Transfer Digital Journey
+`.ai-context/BRD.md#BRD-008` — Employee Internal Transfer Digital Journey
 
 ## Intent
 
@@ -35,6 +37,7 @@ Provide the employee with a single, read-only view of the progress of an Interna
 
 ## Context
 
+- Base path: every endpoint is served under `/api/v1/internal-transfers`. The path was normalised at Gate 1 (see `employee-transfer-request.spec.md`, "API contract reconciliation"); API identifiers are unchanged. Corrected here on 2026-12-06 — the headings below still carried the superseded `/api/internal-transfer/requests` form.
 - Builds on: `.ai-context/specs/employee-transfer-request.spec.md`
 - Related: `.ai-context/specs/transfer-approval-workflow.spec.md`
 - Related: `.ai-context/specs/employee-data-import.spec.md`
@@ -120,7 +123,7 @@ The exact persistence mechanism for these states is not part of this specificati
 
 # API Contract
 
-## transfer-status-tracking.API01 — GET `/api/internal-transfer/requests/{requestId}/status`
+## transfer-status-tracking.API01 — GET `/api/v1/internal-transfers/{requestId}/status`
 
 Returns the current status and progress of an Internal Transfer Request.
 
@@ -194,7 +197,7 @@ The `403` body contains no part of the journey — no stages, no status, no orga
 
 ---
 
-## transfer-status-tracking.API02 — GET `/api/internal-transfer/requests`
+## transfer-status-tracking.API02 — GET `/api/v1/internal-transfers`
 
 Returns Internal Transfer Requests available to the authenticated employee so that the employee can locate a request and access its progress.
 
@@ -582,6 +585,4 @@ Before moving this specification to **Approved**, reviewers should confirm:
 11. Does the status model correctly align with `transfer-approval-workflow.spec.md`?
 12. Are any additional business states required before Technical Plan authoring?
 
-Until these questions and assumptions are reviewed:
-
-**Status: Draft v1.0**
+These questions were answered at Gate 1 on 2026-09-16 and the specification is **Approved v1.2** (see *Status* at the top of this file). They are retained as the record of what was asked; the answers are in the numbered Gate 1 decisions.

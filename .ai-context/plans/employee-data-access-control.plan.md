@@ -18,7 +18,7 @@ Implemented — T01–T09 complete, RED/GREEN evidence captured 2026-09-18.
 - `.ai-context/constitution.md` §5 (backend authorization), §6 (employee data protection)
 - `.ai-context/architecture.md`
 - `.ai-context/data-model.md` §10
-- `.ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md` D4
+- `.ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md` D4
 - `.ai-context/specs/employee-organisation-mapping.spec.md`
 - `.ai-context/specs/transfer-status-tracking.spec.md`
 - `.ai-context/specs/transfer-completion-notification.spec.md`

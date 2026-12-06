@@ -8,15 +8,17 @@
 
 Approved v1.0 — 2026-09-17
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/portal-authentication.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ## Linked BRD
 
-`.ai-context/BRD.md`
+`.ai-context/BRD.md#BRD-002`
 
 Business requirements: BR-019, BR-023, BR-024, BR-025, BR-026, BR-027, BR-028.
 
 Business rules: BUS-RULE-018, BUS-RULE-022, BUS-RULE-023, BUS-RULE-024, BUS-RULE-025, BUS-RULE-026.
 
-Architecture decision: `.ai-context/adr/ADR-0001-portal-session-authentication.md`.
+Architecture decision: `.ai-context/decisions/ADR-0001-portal-session-authentication.md`.
 
 ---
 
@@ -58,7 +60,7 @@ The mechanism is served only when `PORTAL_SESSION_AUTH_ENABLED=true`. When the h
 - `.ai-context/constitution.md`
 - `.ai-context/architecture.md`
 - `.ai-context/BRD.md`
-- `.ai-context/adr/ADR-0001-portal-session-authentication.md`
+- `.ai-context/decisions/ADR-0001-portal-session-authentication.md`
 - `.ai-context/specs/employee-data-import.spec.md` — supplies the employee master data that sign-in resolves against.
 
 ### Enables

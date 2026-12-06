@@ -16,7 +16,7 @@ import type { ActorRole, ApprovalRoute, ApprovalStage } from './transfer-approva
  *   HR_TRANSFER       Reporting Manager -> CRO     the HR user's own manager, then the authority
  *
  * The rationale and the BRD reconciliation are recorded in
- * .ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md.
+ * .ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md.
  */
 const ROUTE_SEQUENCE: Record<ApprovalRoute, TransferStatus[]> = {
   STANDARD: ['PENDING_MANAGER_APPROVAL', 'PENDING_HR_APPROVAL'],

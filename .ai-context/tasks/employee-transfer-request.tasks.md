@@ -6,7 +6,7 @@
 
 ## Status
 
-Implemented — T01–T15 complete, RED/GREEN evidence captured, verified against live PostgreSQL on 2026-09-16.
+Implemented — T01–T22 complete (T01–T15 verified against live PostgreSQL on 2026-09-16; T16–T22 are the R2 tasks of 2026-09-18).
 
 ## Derived From
 
@@ -349,7 +349,11 @@ Tasks affected by an unresolved decision must remain **Not Started** or be marke
 Derived from employee-transfer-request.spec.md v1.2 and
 employee-transfer-request.plan.md "Revision R2".
 
-## employee-transfer-request.T14 — Employee context carries the full organisational mapping
+> **Renumbered 2026-12-06.** R2 originally numbered its first two tasks `T14` and `T15`, which collided with the
+> original `T14` (architecture documentation) and `T15` (traceability). Task IDs are stable and never reused
+> (blueprint §9), so the R2 tasks are now `T21` and `T22`. `T16`–`T20` were already unique and are unchanged.
+
+## employee-transfer-request.T21 — Employee context carries the full organisational mapping
 
 **Objective**
 
@@ -358,7 +362,7 @@ portal roles, in one query.
 
 **Scope**
 
-indEmployeeByPortalUserId reads employee_org_assignments and aggregates the employee's roles in
+`findEmployeeByPortalUserId` reads employee_org_assignments and aggregates the employee's roles in
 the same statement. EmployeeContext gains hrEmployeeId, hrvpEmployeeId and 
 oles.
 
@@ -367,7 +371,7 @@ oles.
 - **Done when** one round trip yields the department, location, job position, manager, Assigned HR,
   HRVP and roles.
 
-## employee-transfer-request.T15 — Current assignment on the options contract
+## employee-transfer-request.T22 — Current assignment on the options contract
 
 **Objective**
 
@@ -406,7 +410,7 @@ Make the rule a data-integrity invariant, not only an input rule.
 
 **Scope**
 
-	ransfer_request_assignment_must_change on employee_transfer_requests, added NOT VALID so an
+transfer_request_assignment_must_change on employee_transfer_requests, added NOT VALID so an
 existing demo row is not rewritten while every new and updated row is checked.
 
 - **Acceptance Mapping** — AC13
@@ -435,12 +439,11 @@ Fix the approval chain and its approvers at submission.
 
 **Scope**
 
-- Classify the route with 
-outeForSubjectRoles from the **subject's** roles, imported from
-  	ransfer-approval so the classification and the stage table stay together.
-- Persist pproval_route, current_hr_employee_id and current_hrvp_employee_id alongside the
+- Classify the route with `routeForSubjectRoles` from the **subject's** roles, imported from
+  `transfer-approval` so the classification and the stage table stay together.
+- Persist `approval_route`, current_hr_employee_id and current_hrvp_employee_id alongside the
   existing manager snapshot.
-- Report pprovalRoute on the creation response.
+- Report `approvalRoute` on the creation response.
 
 - **Acceptance Mapping** — AC15, AC16
 - **Spec Test Mapping** — UT17

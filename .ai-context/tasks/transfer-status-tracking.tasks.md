@@ -6,7 +6,40 @@
 
 ## Status
 
-Implemented — T01–T24 complete, RED/GREEN evidence captured, verified against live PostgreSQL on 2026-09-16.
+Implemented — T01–T26 complete (T01–T24 verified against live PostgreSQL on 2026-09-16; T25–T26 are the R2 tasks of 2026-09-18).
+
+## Task Board
+
+Task state is tracked here, in the file (blueprint §21.1: *Not Started / In Progress / In Review / Merged*). `[x]` means implemented **and** its mapped tests are green.
+
+- [x] **transfer-status-tracking.T01 — Finalise employee-facing status and stage mapping** — Acceptance: transfer-status-tracking.AC2, transfer-status-tracking.AC3, transfer-status-tracking.AC4, transfer-status-tracking.AC5, transfer-status-tracking.AC6, transfer-status-tracking.AC8, transfer-status-tracking.AC9, transfer-status-tracking.AC10
+- [x] **transfer-status-tracking.T02 — Implement employee transfer ownership validation** — Acceptance: transfer-status-tracking.AC11
+- [x] **transfer-status-tracking.T03 — Implement employee transfer-history query** — Acceptance: transfer-status-tracking.AC1
+- [x] **transfer-status-tracking.T04 — Implement transfer-history API** — Acceptance: transfer-status-tracking.AC1
+- [x] **transfer-status-tracking.T05 — Implement transfer status-detail base query** — Acceptance: transfer-status-tracking.AC2, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T06 — Integrate approval-history retrieval** — Acceptance: transfer-status-tracking.AC4, transfer-status-tracking.AC5, transfer-status-tracking.AC6, transfer-status-tracking.AC8
+- [x] **transfer-status-tracking.T07 — Implement workflow-stage composition logic** — Acceptance: transfer-status-tracking.AC3, transfer-status-tracking.AC4, transfer-status-tracking.AC5, transfer-status-tracking.AC6, transfer-status-tracking.AC8
+- [x] **transfer-status-tracking.T08 — Implement pending-stakeholder derivation** — Acceptance: transfer-status-tracking.AC4, transfer-status-tracking.AC5, transfer-status-tracking.AC7, transfer-status-tracking.AC9
+- [x] **transfer-status-tracking.T09 — Integrate downstream activity retrieval** — Acceptance: transfer-status-tracking.AC7, transfer-status-tracking.AC10
+- [x] **transfer-status-tracking.T10 — Compose multiple downstream stages and pending actions** — Acceptance: transfer-status-tracking.AC7, transfer-status-tracking.AC9, transfer-status-tracking.AC10
+- [x] **transfer-status-tracking.T11 — Implement rejected-status presentation** — Acceptance: transfer-status-tracking.AC8
+- [x] **transfer-status-tracking.T12 — Implement completed-status presentation** — Acceptance: transfer-status-tracking.AC9, transfer-status-tracking.AC10
+- [x] **transfer-status-tracking.T13 — Implement employee-safe status response mapper** — Acceptance: transfer-status-tracking.AC2, transfer-status-tracking.AC3, transfer-status-tracking.AC7, transfer-status-tracking.AC11
+- [x] **transfer-status-tracking.T14 — Implement transfer status-detail API** — Acceptance: transfer-status-tracking.AC2, transfer-status-tracking.AC3, transfer-status-tracking.AC4, transfer-status-tracking.AC5, transfer-status-tracking.AC6, transfer-status-tracking.AC7, transfer-status-tracking.AC8, transfer-status-tracking.AC9, transfer-status-tracking.AC10, transfer-status-tracking.AC11
+- [x] **transfer-status-tracking.T15 — Implement employee transfer-history screen** — Acceptance: transfer-status-tracking.AC1, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T16 — Implement transfer progress/timeline UI** — Acceptance: transfer-status-tracking.AC2, transfer-status-tracking.AC3, transfer-status-tracking.AC4, transfer-status-tracking.AC5, transfer-status-tracking.AC6, transfer-status-tracking.AC7, transfer-status-tracking.AC8, transfer-status-tracking.AC9, transfer-status-tracking.AC10, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T17 — Implement controlled frontend loading, empty and failure states** — Acceptance: transfer-status-tracking.AC1, transfer-status-tracking.AC2, transfer-status-tracking.AC11, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T18 — Validate integrity, read-only behaviour and controlled failure handling** — Acceptance: transfer-status-tracking.AC2, transfer-status-tracking.AC3, transfer-status-tracking.AC7, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T19 — Validate security and privacy boundaries** — Acceptance: transfer-status-tracking.AC11, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T20 — Validate status-query performance and indexes** — Acceptance: transfer-status-tracking.AC1, transfer-status-tracking.AC10
+- [x] **transfer-status-tracking.T21 — Create expanded feature test-case artefact** — Acceptance: transfer-status-tracking.AC1, transfer-status-tracking.AC12
+- [x] **transfer-status-tracking.T22 — Update architecture documentation**
+- [x] **transfer-status-tracking.T23 — Create ADR only if a significant read-model architecture is introduced**
+- [x] **transfer-status-tracking.T24 — Run feature traceability and Gate 2 readiness review**
+- [x] **transfer-status-tracking.T25 — Relationship-based access to a journey** — Acceptance: transfer-status-tracking.AC11, transfer-status-tracking.AC13
+- [x] **transfer-status-tracking.T26 — Route-aware journey composition** — Acceptance: transfer-status-tracking.AC14
+
+---
 
 ## Derived From
 
@@ -225,7 +258,7 @@ Expose the employee transfer-history contract defined by the specification.
 Implement:
 
 ```text
-GET /api/internal-transfer/requests
+GET /api/v1/internal-transfers
 ```
 
 Conform exactly to `API02`.
@@ -742,7 +775,7 @@ Expose the detailed status endpoint defined by the specification.
 Implement:
 
 ```text
-GET /api/internal-transfer/requests/{requestId}/status
+GET /api/v1/internal-transfers/{requestId}/status
 ```
 
 Conform to `API01`.
@@ -1422,10 +1455,14 @@ This task set is complete when:
 
 # Revision R2 — Stakeholder Access and Route-Aware Stages (2026-09-18)
 
-Derived from 	ransfer-status-tracking.spec.md v1.2 and
-	ransfer-status-tracking.plan.md "Revision R2".
+Derived from transfer-status-tracking.spec.md v1.2 and
+transfer-status-tracking.plan.md "Revision R2".
 
-## transfer-status-tracking.T16 — Relationship-based access to a journey
+> **Renumbered 2026-12-06.** R2 originally numbered its two tasks `T16` and `T17`, which collided with the
+> original `T16` (progress/timeline UI) and `T17` (frontend loading states). Task IDs are stable and never
+> reused (blueprint §9), so the R2 tasks are now `T25` and `T26`.
+
+## transfer-status-tracking.T25 — Relationship-based access to a journey
 
 **Objective**
 
@@ -1433,11 +1470,11 @@ Replace the ownership predicate with the shared access decision, without weakeni
 
 **Scope**
 
-- indStatusSource(requestId) returns the journey **and** the subject employee's relation facts in
+- `findStatusSource(requestId)` returns the journey **and** the subject employee's relation facts in
   one query, via employee_org_assignments. The ownership predicate is removed from the SQL.
-- indViewerByPortalUserId resolves the viewer's employee id and roles.
-- The service calls esolveAccessBasis and refuses with 403 before the journey is composed.
-- ccessBasis is added to the journey view.
+- `findViewerByPortalUserId` resolves the viewer's employee id and roles.
+- The service calls `resolveAccessBasis` and refuses with 403 before the journey is composed.
+- `accessBasis` is added to the journey view.
 - listForEmployee — "my transfer requests" — stays strictly the signed-in employee's own list.
 
 - **Acceptance Mapping** — AC11, AC13
@@ -1447,7 +1484,7 @@ Replace the ownership predicate with the shared access decision, without weakeni
   receives 403; and the refusal body is asserted to contain no stages, status or organisational
   values.
 
-## transfer-status-tracking.T17 — Route-aware journey composition
+## transfer-status-tracking.T26 — Route-aware journey composition
 
 **Objective**
 
@@ -1455,9 +1492,9 @@ Present the approval stages of the request's own route.
 
 **Scope**
 
-- StatusSource gains pprovalRoute and croApproved, the latter derived with the same EXISTS
+- StatusSource gains `approvalRoute` and croApproved, the latter derived with the same EXISTS
   shape already used for the manager and HR stages, in the same query.
-- The composer derives the required stages with stagesForRoute, imported from 	ransfer-approval
+- The composer derives the required stages with stagesForRoute, imported from transfer-approval
   so the journey cannot describe a route the workflow does not implement.
 - A stage the route does not use is NOT_REQUIRED; a stage awaiting a decision is PENDING; the
   stage at which a rejection occurred is COMPLETED.

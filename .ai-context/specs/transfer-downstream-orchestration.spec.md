@@ -8,9 +8,11 @@
 
 Approved v1.1 — Gate 1 decisions resolved 2026-09-16
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/transfer-downstream-orchestration.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ## Linked BRD
 
-`.ai-context/BRD.md` — Employee Internal Transfer Digital Journey
+`.ai-context/BRD.md#BRD-007` — Employee Internal Transfer Digital Journey
 
 ## Intent
 
@@ -18,6 +20,7 @@ Orchestrate the downstream business activities required after an Internal Transf
 
 ## Context
 
+- Base path: every endpoint is served under `/api/v1/internal-transfers`. The path was normalised at Gate 1 (see `employee-transfer-request.spec.md`, "API contract reconciliation"); API identifiers are unchanged. Corrected here on 2026-12-06 — the headings below still carried the superseded `/api/internal-transfer/requests` form.
 - Builds on: `.ai-context/specs/employee-transfer-request.spec.md`
 - Builds on: `.ai-context/specs/transfer-approval-workflow.spec.md`
 - Related: `.ai-context/specs/transfer-status-tracking.spec.md`
@@ -107,7 +110,7 @@ The persistence model for these states is deferred to the Technical Plan.
 
 # API Contract
 
-## transfer-downstream-orchestration.API01 — POST `/api/internal-transfer/requests/{requestId}/orchestration`
+## transfer-downstream-orchestration.API01 — POST `/api/v1/internal-transfers/{requestId}/orchestration`
 
 Starts downstream processing for an approved Internal Transfer Request.
 
@@ -156,7 +159,7 @@ Starts downstream processing for an approved Internal Transfer Request.
 
 ---
 
-## transfer-downstream-orchestration.API02 — PATCH `/api/internal-transfer/requests/{requestId}/activities/{activity}`
+## transfer-downstream-orchestration.API02 — PATCH `/api/v1/internal-transfers/{requestId}/activities/{activity}`
 
 Records a status update received for a downstream activity.
 
@@ -545,6 +548,4 @@ Before moving this specification to **Approved**, reviewers should confirm:
 13. Does this orchestration model align with `transfer-status-tracking.spec.md`?
 14. Does the proposed API contract match existing portal/integration conventions?
 
-Until these decisions and assumptions are reviewed:
-
-**Status: Draft v1.0**
+These questions were answered at Gate 1 on 2026-09-16 and the specification is **Approved v1.1** (see *Status* at the top of this file). They are retained as the record of what was asked; the answers are in the numbered Gate 1 decisions.

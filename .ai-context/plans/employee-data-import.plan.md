@@ -4,6 +4,10 @@
 
 `employee-data-import`
 
+## Status
+
+Implemented — Gate 1 decisions resolved and automated RED/GREEN verification completed on 2026-08-27. Live PostgreSQL Gate 2 execution remains environment-dependent.
+
 ## Derived From
 
 `.ai-context/specs/employee-data-import.spec.md`
@@ -681,6 +685,16 @@ Expanded volume and integration scenarios belong in:
 
 ---
 
+## Rate-Limit Decision
+
+Constitution §5 requires every new or changed endpoint to carry an explicit rate-limit decision in its plan.
+
+**None** beyond the existing file-size and row limits. The payload is bounded, only the `SUPER_ADMIN` role may call it, and the import is synchronous and atomic, so there is no unbounded caller to limit.
+
+Recorded as a decision, not an omission; the project-wide table is `.ai-context/api-contracts.md` §7. If a limiter is ever needed it would be shared and Redis-backed, which constitution §1 permits for rate limiting.
+
+---
+
 ## 20. Constitution Check
 
 - [x] Implementation remains test-first.
@@ -846,14 +860,14 @@ every row of a scope declares the same HR, then writes that scope's mapping once
 
 ## Ordering inside the transaction
 
-`	ext
+```text
 BEGIN
   insert every employee            employees first, so row order cannot affect resolution
   link managers, grant roles       per row
   upsert HR mapping                once per (department, location)
   upsert HRVP mapping              once per department
 COMMIT                             deferred HR-mapping trigger evaluated here
-`
+```
 
 The deferred constraint trigger introduced by employee-organisation-mapping is what makes this
 ordering safe: "an HR user has a reporting manager" is checked once at commit, so employees, manager

@@ -6,12 +6,37 @@
 
 ## Status
 
-Implemented — T01–T12 complete, RED/GREEN evidence captured 2026-09-18.
+Implemented — T01–T17 complete (T01–T12 RED/GREEN evidence captured 2026-09-18; T13–T17 are the v1.1 tasks). T18 is implemented ahead of Gate 1 and retro-documented (spec v1.2 Draft).
+
+## Task Board
+
+Task state is tracked here, in the file (blueprint §21.1: *Not Started / In Progress / In Review / Merged*). `[x]` means implemented **and** its mapped tests are green.
+
+- [x] **employee-organisation-mapping.T01 — Roles, permissions and the department HR mapping** — Acceptance: employee-organisation-mapping.AC3, employee-organisation-mapping.AC10
+- [x] **employee-organisation-mapping.T02 — Assigned HR resolution and the mapping view** — Acceptance: employee-organisation-mapping.AC1, employee-organisation-mapping.AC2
+- [x] **employee-organisation-mapping.T03 — HR users are mapped into the organisation** — Acceptance: employee-organisation-mapping.AC4
+- [x] **employee-organisation-mapping.T04 — Reference data and demo organisation** — Acceptance: employee-organisation-mapping.AC1, employee-organisation-mapping.AC5
+- [x] **employee-organisation-mapping.T05 — Canonical columns and parser** — Acceptance: employee-organisation-mapping.AC6
+- [x] **employee-organisation-mapping.T06 — Row-level organisational validation** — Acceptance: employee-organisation-mapping.AC7, employee-organisation-mapping.AC4
+- [x] **employee-organisation-mapping.T07 — Reference resolution and relationship validation** — Acceptance: employee-organisation-mapping.AC7, employee-organisation-mapping.AC8
+- [x] **employee-organisation-mapping.T08 — Persistence of roles and the HR mapping** — Acceptance: employee-organisation-mapping.AC2, employee-organisation-mapping.AC5, employee-organisation-mapping.AC9
+- [x] **employee-organisation-mapping.T09 — Standard template** — Acceptance: employee-organisation-mapping.AC13
+- [x] **employee-organisation-mapping.T10 — Employee mapping API** — Acceptance: employee-organisation-mapping.AC1, employee-organisation-mapping.AC11, employee-organisation-mapping.AC12
+- [x] **employee-organisation-mapping.T11 — Employee Details screen** — Acceptance: employee-organisation-mapping.AC11, employee-organisation-mapping.AC12
+- [x] **employee-organisation-mapping.T12 — 500-record sample dataset** — Acceptance: employee-organisation-mapping.AC14
+- [x] **employee-organisation-mapping.T13 — Portal identity for imported employees** — Acceptance: employee-organisation-mapping.AC15, employee-organisation-mapping.AC17
+- [x] **employee-organisation-mapping.T14 — Server-side employee directory search** — Acceptance: employee-organisation-mapping.AC16
+- [x] **employee-organisation-mapping.T15 — Searchable controls and the date picker** — Acceptance: employee-organisation-mapping.AC18
+- [x] **employee-organisation-mapping.T16 — Current details on the transfer form** — Acceptance: employee-organisation-mapping.AC17
+- [x] **employee-organisation-mapping.T17 — Demo fixture scoping and the import path** — Acceptance: employee-organisation-mapping.AC5, employee-organisation-mapping.AC8
+- [ ] **employee-organisation-mapping.T18 — Scroll the opened record into view** — Acceptance: employee-organisation-mapping.AC19 — *implemented ahead of Gate 1; `UT40`/`UT41` not yet written*
+
+---
 
 ## Derived From
 
 - `.ai-context/specs/employee-organisation-mapping.spec.md`
-- `.ai-context/plan/employee-organisation-mapping.plan.md`
+- `.ai-context/plans/employee-organisation-mapping.plan.md`
 
 ## Task Execution Rules
 
@@ -482,3 +507,35 @@ present.
 | T15 | AC18, `employee-transfer-request.AC18` | UT22, UT24, `portal-authentication.UT30`–`UT34` |
 | T16 | AC17, `employee-transfer-request.AC17` | UT23, `employee-transfer-request.UT23` |
 | T17 | AC5, AC8 | live verification |
+
+---
+
+# Revision v1.2 — The Opened Record Is Brought Into View (retro-documented 2026-12-06)
+
+Derived from `employee-organisation-mapping.spec.md` v1.2 (**Draft — pending Gate 1**).
+
+## employee-organisation-mapping.T18 — Scroll the opened record into view
+
+**Status:** Implemented ahead of Gate 1 (commit `293c562`). **Retro-documented**: written without a RED
+test, contrary to the constitution's test-first rule (§4).
+
+**Objective**
+
+When a record is opened below a long list, bring it into view and move focus to it, without animation
+for users who prefer reduced motion.
+
+**Scope**
+
+- `EmployeeDetailsPage` scrolls the opened record into view and focuses it.
+- The scroll is not animated when `prefers-reduced-motion: reduce` is set.
+
+- **Acceptance Mapping** — AC19
+- **Spec Test Mapping** — UT40, UT41
+- **Done when** `UT40` and `UT41` are GREEN. **Neither exists yet**, so the task is *Implemented, not Done*.
+  A jsdom test must stub `scrollIntoView` and `matchMedia`, which the implementation already guards for.
+
+# Traceability — v1.2
+
+| Task | Acceptance criteria | Tests |
+|---|---|---|
+| T18 | AC19 | UT40, UT41 (not yet written) |

@@ -2,7 +2,7 @@
 -- authority (CRO), relationship-based access control and the escalated approval routes.
 --
 -- See .ai-context/data-model.md and
--- .ai-context/adr/ADR-0003-organisation-mapping-and-escalated-approvals.md.
+-- .ai-context/decisions/ADR-0003-organisation-mapping-and-escalated-approvals.md.
 --
 -- Design rule: an employee's Location, Department, Role and Reporting Manager are already columns
 -- on `employees`. The Assigned HR / HRVP is NOT duplicated onto the employee row; it is resolved

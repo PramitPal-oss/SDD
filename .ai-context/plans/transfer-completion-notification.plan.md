@@ -4,6 +4,10 @@
 
 `transfer-completion-notification`
 
+## Status
+
+Implemented — all tasks complete, RED/GREEN evidence captured, verified against live PostgreSQL on 2026-09-16.
+
 ## Derived From
 
 `.ai-context/specs/transfer-completion-notification.spec.md`
@@ -867,6 +871,16 @@ Tests must be generated and confirmed RED before production implementation.
 
 ---
 
+## Rate-Limit Decision
+
+Constitution §5 requires every new or changed endpoint to carry an explicit rate-limit decision in its plan.
+
+**None.** API01 is an authenticated, relationship-gated read. API02 is a privileged operational endpoint (`transfer.orchestrate`) whose duplicate calls are made idempotent by the plan's notification-idempotency rule.
+
+Recorded as a decision, not an omission; the project-wide table is `.ai-context/api-contracts.md` §7. If a limiter is ever needed it would be shared and Redis-backed, which constitution §1 permits for rate limiting.
+
+---
+
 ## 32. Constitution Check
 
 - [x] Existing application architecture is reused.
@@ -1040,7 +1054,7 @@ reprocessing idempotent; and a notification failure still never reverts a comple
 
 ## Access delta
 
-`	ext
+```text
 findByRequestIdWithRelations(requestId)
    → the transfer  +  the subject employee's EmployeeRelationFacts
                       (one query, joining employee_org_assignments)
@@ -1050,9 +1064,9 @@ findViewerByPortalUserId(portalUserId)
 service: resolveAccessBasis(viewer, facts)
    → a basis  → assertCompleted(...) → confirmation, with accessBasis
    → null     → 403
-`
+```
 
-indOwnedByRequestId and equestExists are removed. They existed to distinguish "not yours" from
+`findOwnedByRequestId` and `requestExists` are removed. They existed to distinguish "not yours" from
 "does not exist" after an ownership lookup missed; the shared decision answers both questions
 directly, so keeping them would have left two descriptions of one rule.
 
@@ -1066,8 +1080,8 @@ it.
 
 ## Contract delta
 
-ccessBasis is added to the API01 response. API02 — the operational notification endpoint — is
-unchanged: it remains a privileged system action behind 	ransfer.orchestrate, and the
+`accessBasis` is added to the API01 response. API02 — the operational notification endpoint — is
+unchanged: it remains a privileged system action behind transfer.orchestrate, and the
 organisation-level authority does not hold that permission.
 
 ## Failure handling delta

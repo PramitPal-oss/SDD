@@ -1,5 +1,5 @@
 -- Portal authentication: roles, role-derived permissions, and server-side sessions.
--- See .ai-context/adr/ADR-0001-portal-session-authentication.md.
+-- See .ai-context/decisions/ADR-0001-portal-session-authentication.md.
 
 INSERT INTO roles (code, name) VALUES ('SUPER_ADMIN', 'Super Administrator')
 ON CONFLICT (code) DO NOTHING;

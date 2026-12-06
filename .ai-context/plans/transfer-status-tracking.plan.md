@@ -4,6 +4,10 @@
 
 `transfer-status-tracking`
 
+## Status
+
+Implemented — T01–T26 complete (T01–T24 verified against live PostgreSQL on 2026-09-16; T25–T26 are the R2 tasks of 2026-09-18).
+
 ## Derived From
 
 `.ai-context/specs/transfer-status-tracking.spec.md`
@@ -808,6 +812,16 @@ Tests must be generated and confirmed RED before implementation.
 
 ---
 
+## Rate-Limit Decision
+
+Constitution §5 requires every new or changed endpoint to carry an explicit rate-limit decision in its plan.
+
+**None.** Both endpoints are authenticated, read-only and change no state.
+
+Recorded as a decision, not an omission; the project-wide table is `.ai-context/api-contracts.md` §7. If a limiter is ever needed it would be shared and Redis-backed, which constitution §1 permits for rate limiting.
+
+---
+
 ## 25. Constitution Check
 
 - [x] No new datastore introduced.
@@ -987,7 +1001,7 @@ v1.1 enforced ownership inside the SQL predicate — AND e.portal_user_id = \ �
 employee's request simply did not match. That is the right shape for a two-outcome rule and the
 wrong shape for a five-outcome one, because the basis is now part of the response.
 
-`	ext
+```text
 findStatusSource(requestId)
    → the journey  +  the subject employee's EmployeeRelationFacts   (one query, via
                                                                      employee_org_assignments)
@@ -997,7 +1011,7 @@ findViewerByPortalUserId(portalUserId)
 service: resolveAccessBasis(viewer, facts)
    → a basis   → compose and return, with accessBasis on the response
    → null      → 403, and nothing from the journey enters the response
-`
+```
 
 The protection is unchanged in strength: the decision is taken before any part of the journey is
 composed, let alone returned. What changed is that the decision can now name which relationship
@@ -1008,11 +1022,11 @@ a personal list, not a stakeholder view, so widening it would be wrong.
 
 ## Route-aware composition
 
-`	ext
+```text
 required = stagesForRoute(source.approvalRoute)       imported from transfer-approval
 
 for each of MANAGER_REVIEW, HR_VALIDATION, ORG_AUTHORITY_REVIEW:
-  not in equired            → NOT_REQUIRED
+  not in `required`            → NOT_REQUIRED
   approval recorded            → COMPLETED
   rejected, and this is the
     first required stage with
@@ -1021,7 +1035,7 @@ for each of MANAGER_REVIEW, HR_VALIDATION, ORG_AUTHORITY_REVIEW:
   status is this stage's
     pending status             → PENDING
   otherwise                    → NOT_STARTED
-`
+```
 
 The stage list stays in a fixed display order — Manager, HR, Organisation-Level — so the journey has
 one shape whichever route it followed. A stage the route does not use is reported NOT_REQUIRED
@@ -1038,12 +1052,12 @@ result for the standard route and the right result for the escalated ones.
 
 ## Source delta
 
-StatusSource gains pprovalRoute and croApproved. The repository derives croApproved with the
+StatusSource gains `approvalRoute` and croApproved. The repository derives croApproved with the
 same EXISTS shape already used for the manager and HR stages, in the same query.
 
 ## Contract delta
 
-pprovalRoute and ccessBasis are added to the API01 response, and ORG_AUTHORITY_REVIEW joins
+`approvalRoute` and `accessBasis` are added to the API01 response, and ORG_AUTHORITY_REVIEW joins
 the stage list. PENDING_CRO_APPROVAL joins the employee-facing status vocabulary, with the label
 "Awaiting organisation-level approval".
 

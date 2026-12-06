@@ -9,6 +9,8 @@
 Approved v1.2 — stakeholder access to the completion confirmation added 2026-09-18
 (v1.1: Gate 1 decisions resolved 2026-09-16)
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/transfer-completion-notification.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ### v1.2 revision summary
 
 BRD R2 (BR-034, BUS-RULE-030) requires an employee's Reporting Manager, Assigned HR, department HR
@@ -22,7 +24,7 @@ produce one.
 
 ## Linked BRD
 
-`.ai-context/BRD.md` — Employee Internal Transfer Digital Journey
+`.ai-context/BRD.md#BRD-009` — Employee Internal Transfer Digital Journey
 
 ## Intent
 
@@ -30,6 +32,7 @@ Notify the employee when their approved Internal Transfer Request has successful
 
 ## Context
 
+- Base path: every endpoint is served under `/api/v1/internal-transfers`. The path was normalised at Gate 1 (see `employee-transfer-request.spec.md`, "API contract reconciliation"); API identifiers are unchanged. Corrected here on 2026-12-06 — the headings below still carried the superseded `/api/internal-transfer/requests` form.
 - Builds on: `.ai-context/specs/employee-transfer-request.spec.md`
 - Builds on: `.ai-context/specs/transfer-approval-workflow.spec.md`
 - Builds on: `.ai-context/specs/transfer-downstream-orchestration.spec.md`
@@ -103,7 +106,7 @@ The exact employee-facing wording and additional information remain product/UI d
 
 # API Contract
 
-## transfer-completion-notification.API01 — GET `/api/internal-transfer/requests/{requestId}/confirmation`
+## transfer-completion-notification.API01 — GET `/api/v1/internal-transfers/{requestId}/confirmation`
 
 Returns completion confirmation information for an authorised employee.
 
@@ -147,7 +150,7 @@ unauthorised caller receives `403` and never learns from a `409` whether the tra
 
 ---
 
-## transfer-completion-notification.API02 — POST `/api/internal-transfer/requests/{requestId}/notifications/completion`
+## transfer-completion-notification.API02 — POST `/api/v1/internal-transfers/{requestId}/notifications/completion`
 
 Initiates the employee completion-notification operation after the transfer has reached a valid completed state.
 
@@ -512,6 +515,4 @@ Before this specification moves to **Approved**, reviewers should confirm:
 12. Does the final status align with `transfer-status-tracking.spec.md`?
 13. Does the proposed API contract match existing One-Point Employee Portal conventions?
 
-Until these decisions and assumptions are reviewed:
-
-**Status: Draft v1.0**
+These questions were answered at Gate 1 on 2026-09-16 and the specification is **Approved v1.2** (see *Status* at the top of this file). They are retained as the record of what was asked; the answers are in the numbered Gate 1 decisions.

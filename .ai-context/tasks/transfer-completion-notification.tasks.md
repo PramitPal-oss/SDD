@@ -174,8 +174,8 @@ This task set is complete when:
 
 # Revision R2 — Stakeholder Access to the Confirmation (2026-09-18)
 
-Derived from 	ransfer-completion-notification.spec.md v1.2 and
-	ransfer-completion-notification.plan.md "Revision R2".
+Derived from transfer-completion-notification.spec.md v1.2 and
+transfer-completion-notification.plan.md "Revision R2".
 
 ## transfer-completion-notification.T13 — Relationship-based access to the confirmation
 
@@ -185,14 +185,14 @@ Apply the shared access decision to the completion confirmation.
 
 **Scope**
 
-- indByRequestIdWithRelations(requestId) returns the transfer **and** the subject employee's
+- `findByRequestIdWithRelations(requestId)` returns the transfer **and** the subject employee's
   relation facts in one query.
-- indViewerByPortalUserId resolves the viewer's employee id and roles.
-- indOwnedByRequestId and equestExists are removed: they existed only to distinguish "not
+- `findViewerByPortalUserId` resolves the viewer's employee id and roles.
+- `findOwnedByRequestId` and `requestExists` are removed: they existed only to distinguish "not
   yours" from "does not exist" after an ownership lookup missed, which the shared decision answers
   directly.
-- ccessBasis is added to the confirmation.
-- API02 is unchanged and stays behind 	ransfer.orchestrate; the organisation-level authority does
+- `accessBasis` is added to the confirmation.
+- API02 is unchanged and stays behind transfer.orchestrate; the organisation-level authority does
   not hold that permission.
 
 - **Acceptance Mapping** — AC9, AC12

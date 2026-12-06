@@ -9,6 +9,8 @@
 Approved v1.4 — organisational mapping columns and relationship validation added 2026-09-18
 (v1.3: access bound to the `SUPER_ADMIN` role, 2026-09-17; v1.2: downloadable template, 2026-08-27)
 
+**Lifecycle state (blueprint §21.1):** In QA — all tasks in `.ai-context/tasks/employee-data-import.tasks.md` are implemented and the automated suites were green on 2026-12-06. Gate 2 evidence is not yet recorded, so the spec is not yet *Ready for Release*.
+
 ### v1.4 revision summary
 
 BRD R2 (BR-036) requires every imported employee to carry enough information to establish
@@ -35,7 +37,7 @@ their validation.
 
 ## Linked BRD
 
-`.ai-context/BRD.md`
+`.ai-context/BRD.md#BRD-001`
 
 Related business context: Employee Internal Transfer Digital Journey.
 
@@ -81,7 +83,7 @@ For this assessment, employee/master data will therefore be provisioned through 
 
 - `.ai-context/specs/employee-transfer-request.spec.md`
 - `.ai-context/specs/transfer-approval-workflow.spec.md`
-- `.ai-context/specs/transfer-progress-tracking.spec.md`
+- `.ai-context/specs/transfer-status-tracking.spec.md`
 
 ---
 

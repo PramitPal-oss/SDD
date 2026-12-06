@@ -710,7 +710,7 @@ The rule is enforced in three places, and each is tested where it lives.
 
 - **Maps to:** AC13
 - A direct INSERT whose proposed values equal its current values is refused by
-  	ransfer_request_assignment_must_change
+  transfer_request_assignment_must_change
 - **Rationale:** the rule is a data-integrity invariant. A future importer, migration or fix script
   must not be able to create a transfer that changes nothing.
 

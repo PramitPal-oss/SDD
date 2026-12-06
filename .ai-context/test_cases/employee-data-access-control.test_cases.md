@@ -7,8 +7,8 @@
 ## Derived From
 
 - `.ai-context/specs/employee-data-access-control.spec.md`
-- `.ai-context/plan/employee-data-access-control.plan.md`
-- `.ai-context/task/employee-data-access-control.tasks.md`
+- `.ai-context/plans/employee-data-access-control.plan.md`
+- `.ai-context/tasks/employee-data-access-control.tasks.md`
 
 ## Test-First Rules
 
