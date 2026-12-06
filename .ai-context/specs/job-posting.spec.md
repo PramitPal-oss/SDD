@@ -59,7 +59,8 @@ _(HR) { "ownerId": "string" } — 200_
 |---|---|---|
 | 400 | Missing field, no must-have skill, openings < 1, closing date in the past | `{ "code": "VALIDATION_ERROR", "message": "…", "errors": [{ "field", "message" }] }` |
 | 401 | No session | `{ "code": "UNAUTHENTICATED", "message": "…" }` |
-| 403 | Caller is not a manager or HR, or not the owner | `{ "code": "FORBIDDEN", "message": "…" }` |
+| 403 | Caller may not post for this department (not its manager, nor HR serving it) | `{ "code": "NOT_ALLOWED_TO_POST", "message": "…" }` |
+| 403 | Caller is not the owner of the posting | `{ "code": "FORBIDDEN", "message": "…" }` |
 | 404 | Unknown or not visible | `{ "code": "POSTING_NOT_FOUND", "message": "…" }` |
 | 409 | Edit or delete after publishing | `{ "code": "POSTING_NOT_DRAFT", "message": "…" }` |
 | 409 | Withdraw when not open | `{ "code": "POSTING_NOT_OPEN", "message": "…" }` |
@@ -77,6 +78,7 @@ _(HR) { "ownerId": "string" } — 200_
 8. job-posting.AC8 — Given a skill that is not in the master list, then the posting is refused.
 9. job-posting.AC9 — Given a draft with no must-have skill, then publishing is refused.
 10. job-posting.AC10 — Given a plain employee with no reports and not HR, then creating a posting is refused.
+11. job-posting.AC11 — Given a manager, then they may post only for their own department; given HR, only for the departments they serve. The form offers only those departments (`postableDepartments` from `GET /api/v1/me`), and a posting for any other department is refused with 403 `NOT_ALLOWED_TO_POST`.
 
 ## Unit Test Cases (spec-derived)
 
@@ -92,6 +94,7 @@ _(HR) { "ownerId": "string" } — 200_
 | job-posting.UT08 | AC8 | Unknown skill | 422 |
 | job-posting.UT09 | AC9 | No must-have | 400 |
 | job-posting.UT10 | AC10 | Plain employee | 403 |
+| job-posting.UT11 | AC11 | Manager posts for another department; `/me` lists allowed departments | 403 `NOT_ALLOWED_TO_POST`; manager gets own, HR gets served |
 
 ## Explicitly Out of Scope
 - Budget or headcount approval, backfill rules, editing after publishing, salary, external candidates.

@@ -50,7 +50,8 @@ const schemas: Record<string, Json> = {
   Skill: obj({ id: str({ format: 'uuid' }), name: str({ example: 'Java' }), retired: bool() }),
   SkillRef: obj({ id: str({ format: 'uuid' }), name: str() }),
   Session: obj({ userId: str({ example: 'user-e1' }), employeeCode: str(), displayName: str(), capabilities: arrayOf(str({ enum: ['EMPLOYEE', 'MANAGER', 'HR', 'HRVP', 'CEO', 'CTO', 'HEAD_HR', 'HEAD_OPS', 'SUPER_ADMIN'] })) }),
-  Me: obj({ employeeCode: str(), name: str(), email: str(), capabilities: arrayOf(str()), department: str(), location: str(), role: str(), employmentStatus: str({ enum: ['ACTIVE', 'SERVING_NOTICE', 'INACTIVE'] }), benched: bool(), managerName: str({ nullable: true }) }),
+  Me: obj({ employeeCode: str(), name: str(), email: str(), capabilities: arrayOf(str()), department: str(), location: str(), role: str(), employmentStatus: str({ enum: ['ACTIVE', 'SERVING_NOTICE', 'INACTIVE'] }), benched: bool(), managerName: str({ nullable: true }),
+    postableDepartments: { ...arrayOf(obj({ id: str(), code: str(), name: str() })), description: 'Departments the caller may post a job for: a manager their own, HR the ones they serve' } }),
   ImportResult: obj({ imported: int(), created: int(), updated: int(), madeInactive: int(), benchCount: int() }),
   ImportError: obj({ code: str({ example: 'IMPORT_VALIDATION_FAILED' }), message: str(), errors: arrayOf(obj({ row: int(), field: str(), code: str({ example: 'UNKNOWN_SKILL' }), message: str() })) }),
   PostingInput: obj({

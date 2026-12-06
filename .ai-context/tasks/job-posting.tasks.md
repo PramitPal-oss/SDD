@@ -23,7 +23,7 @@
     — Acceptance: job-posting.AC7
     — State: In Review
 - [x] job-posting.T07 — Post-a-job form and list
-    — Acceptance: job-posting.AC1, job-posting.AC2
+    — Acceptance: job-posting.AC1, job-posting.AC2, job-posting.AC11
     — State: In Review
 
 ## Task rules

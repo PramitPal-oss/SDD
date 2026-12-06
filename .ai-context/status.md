@@ -40,3 +40,4 @@ Backend and frontend are built for all 14 specs and the API tests pass. Swagger 
 - **Backend**: all 14 specs implemented with plain SQL (`pg`), one schema migration, Swagger UI at `/api/docs`, Mailpit for email. API tests pass.
 - **Frontend**: new React screens for every role (openings, applications, approvals, postings, applicants, interviews, notifications, overview, admin).
 - **Docs**: specs, plans, tasks, test cases, data-model, api-contracts, architecture and README updated to match the code.
+- **job-posting**: fixed the post-a-job form offering every department. Added job-posting.AC11 / UT11 (manager posts for own department, HR for served ones); `/me` returns `postableDepartments`.

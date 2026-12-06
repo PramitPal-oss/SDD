@@ -21,7 +21,9 @@ Make sure each person sees only the data their role needs, and that unseen recor
 ## API Contract
 
 ### data-access-control.API01 — GET /api/v1/me
-`{ "employeeId", "name", "capabilities":["EMPLOYEE","MANAGER","HR"], "department", "location", "benched": false }`
+`{ "employeeCode", "name", "email", "capabilities":["EMPLOYEE","MANAGER","HR"], "department", "location", "role", "employmentStatus", "benched": false, "managerName", "postableDepartments":[{ "id", "code", "name" }] }`
+
+`postableDepartments` lists the departments the caller may post a job for (BR-004.1): a manager their own, HR the ones they serve; empty for everyone else. The posting form offers only these.
 
 ### Visibility matrix (enforced on every endpoint)
 

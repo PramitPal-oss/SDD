@@ -135,4 +135,12 @@ describe('job-posting', () => {
     const mine = await (await as('M1')).get('/api/v1/job-postings?status=OPEN');
     expect(mine.body.total).toBe(1);
   });
+
+  it('UT11 lets a manager post only for their own department and HR only for those they serve (BR-004.1)', async () => {
+    const names = async (code: string) => ((await (await as(code)).get('/api/v1/me')).body.postableDepartments as { name: string }[]).map((d) => d.name);
+    expect(await names('M1')).toEqual(['Data Labs']);
+    expect(await names('H1')).toEqual(['Data Labs', 'Emerge']);
+    expect(await names('E1')).toEqual([]);
+    expect((await (await as('M1')).post('/api/v1/job-postings').send(body({ department: 'Emerge' }))).status).toBe(403);
+  });
 });
