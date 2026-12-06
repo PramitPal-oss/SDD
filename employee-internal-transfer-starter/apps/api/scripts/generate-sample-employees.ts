@@ -1,395 +1,88 @@
 /**
- * Generates the 500-record sample employee import workbook.
+ * Writes the sample employee workbook used in the demonstration:
  *
  *   npm run sample:employees -w apps/api
  *
- * The workbook is written to `sample-data/employee-import-sample-500.xlsx` and then read back and
- * validated with the *production* parser and validator, so a generated file that the import would
- * reject fails this script instead of failing an administrator. Nothing here touches a database.
- *
- * The organisation it describes:
- *
- *   Chief Resourcing Officer (x2)              organisation-level authority; approves escalations
- *     ├── HR Vice President (x2)               departmental HR escalation and fallback approver
- *     │     └── HR Business Partner (x25)      one per department + location scope
- *     └── Department Head (x12)                one per department
- *           └── Location Manager (x25)         one per department + location scope
- *                 └── Individual contributors  the remainder
- *
- * Every row names the HR mapped to its own department and location, so the workbook describes a
- * consistent department -> HR mapping rather than a per-employee HR column. Every referenced
- * manager and HR user appears in the same workbook with a complete organisational mapping, and no
- * reporting line loops.
+ * It describes one small organisation that exercises the whole journey: an HR Vice President, three HR users who
+ * each serve some departments, managers with teams, two employees on the Bench, one serving notice, and the four
+ * organisation heads. Import it as the Super Administrator after `npm run demo:reset -w apps/api -- --yes`.
  */
-
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
-import { EMPLOYEE_IMPORT_HEADERS } from '../src/features/employee-import/employee-import.columns.js';
-import { XlsxEmployeeFileParser } from '../src/features/employee-import/employee-file.parser.js';
-import {
-  validateEmployeeRows,
-  validateReferences
-} from '../src/features/employee-import/employee-import.validator.js';
-import {
-  IMPORTABLE_ROLES,
-  type ResolvedReferences
-} from '../src/features/employee-import/employee-import.types.js';
+import { COLUMNS } from '../src/modules/employees/import.columns.js';
 
-const TOTAL_EMPLOYEES = 500;
-
-// Reference data as seeded by migrations 002 and 011. A code absent from these lists would be
-// rejected by the import, so the generator may only use them.
-const DEPARTMENTS = [
-  'ENG', 'RND', 'QA', 'PROD', 'CS', 'HR', 'FIN', 'OPS', 'SALES', 'MKT', 'IT', 'LEGAL'
-] as const;
-type Department = (typeof DEPARTMENTS)[number];
-
-const LOCATIONS_BY_DEPARTMENT: Record<Department, string[]> = {
-  ENG: ['BLR', 'KOL', 'HYD'],
-  RND: ['KOL', 'BLR'],
-  QA: ['HYD', 'PUNE'],
-  PROD: ['BLR', 'DEL'],
-  CS: ['CHN', 'NOIDA'],
-  HR: ['BLR', 'KOL'],
-  FIN: ['MUM', 'AHM'],
-  OPS: ['DEL', 'MUM'],
-  SALES: ['DEL', 'MUM', 'CHN'],
-  MKT: ['MUM', 'BLR'],
-  IT: ['BLR', 'PUNE'],
-  LEGAL: ['DEL']
+type Person = {
+  code: string; name: string; dept: string; loc: string; role: string; manager?: string; hr?: string; skills?: string;
+  exp: number; status?: string; roles?: string;
 };
 
-const IC_POSITIONS: Record<Department, string[]> = {
-  ENG: ['SOFTWARE_ENGINEER', 'SENIOR_ENGINEER', 'LEAD_ENGINEER'],
-  RND: ['SOFTWARE_ENGINEER', 'SENIOR_ENGINEER', 'ANALYST'],
-  QA: ['QA_ENGINEER', 'SENIOR_ENGINEER'],
-  PROD: ['PRODUCT_MANAGER', 'ANALYST'],
-  CS: ['SUPPORT_ENGINEER', 'ANALYST'],
-  HR: ['HR_EXECUTIVE'],
-  FIN: ['FINANCE_ANALYST', 'ACCOUNTANT'],
-  OPS: ['OPERATIONS_EXECUTIVE', 'ANALYST'],
-  SALES: ['SALES_EXECUTIVE'],
-  MKT: ['ANALYST'],
-  IT: ['SUPPORT_ENGINEER', 'SOFTWARE_ENGINEER'],
-  LEGAL: ['LEGAL_COUNSEL']
-};
-
-// HRVP #1 covers the product-facing departments, HRVP #2 the corporate ones.
-const HRVP_BY_DEPARTMENT: Record<Department, 1 | 2> = {
-  ENG: 1, RND: 1, QA: 1, PROD: 1, CS: 1, HR: 1,
-  FIN: 2, OPS: 2, SALES: 2, MKT: 2, IT: 2, LEGAL: 2
-};
-
-const FIRST_NAMES = [
-  'Aarav', 'Aditi', 'Aditya', 'Akash', 'Ananya', 'Ankita', 'Arjun', 'Bhavna', 'Chetan', 'Deepa',
-  'Devika', 'Farhan', 'Gaurav', 'Harsha', 'Indira', 'Ishaan', 'Jaya', 'Kabir', 'Kavya', 'Kiran',
-  'Lakshmi', 'Manish', 'Meera', 'Mohit', 'Naina', 'Nikhil', 'Nisha', 'Omkar', 'Pallavi', 'Pramit',
-  'Priya', 'Rahul', 'Rajesh', 'Ravi', 'Rhea', 'Rohan', 'Sanjana', 'Sarika', 'Shreya', 'Siddharth',
-  'Sneha', 'Sumit', 'Tanvi', 'Uday', 'Varun', 'Vidya', 'Vikram', 'Yash', 'Zoya', 'Neel'
+const VP = 'E010';
+const people: Person[] = [
+  // Organisation heads (the CEO has no manager, so is shown on the Bench)
+  { code: 'E001', name: 'Rohan Bhattacharya', dept: 'CEO Office', loc: 'Bengaluru', role: 'Executive', hr: 'E013', exp: 25, roles: 'CEO' },
+  { code: 'E002', name: 'Tanvi Kulkarni', dept: 'CEO Office', loc: 'Bengaluru', role: 'Executive', manager: 'E001', hr: 'E013', exp: 22, roles: 'CTO', skills: 'AWS; Project Management' },
+  { code: 'E003', name: 'Imran Qureshi', dept: 'CEO Office', loc: 'Bengaluru', role: 'Executive', manager: 'E001', hr: 'E013', exp: 21, roles: 'HEAD_OPS', skills: 'Project Management' },
+  { code: 'E004', name: 'Leela Menon', dept: 'CEO Office', loc: 'Bengaluru', role: 'Executive', manager: 'E001', hr: 'E013', exp: 23, roles: 'HEAD_HR', skills: 'Communication' },
+  // HR: Vice President, then three HR users (each serves some departments through the people assigned to them)
+  { code: VP, name: 'Sanjana Ghosh', dept: 'Human Resources', loc: 'Bengaluru', role: 'HR Vice President', manager: 'E004', exp: 18, skills: 'Communication' },
+  { code: 'E011', name: 'Ankita Dutta', dept: 'Human Resources', loc: 'Bengaluru', role: 'HR Business Partner', manager: VP, hr: VP, exp: 9, skills: 'Communication' },
+  { code: 'E012', name: 'Nikhil Rao', dept: 'Human Resources', loc: 'Pune', role: 'HR Business Partner', manager: VP, hr: VP, exp: 8, skills: 'Communication' },
+  { code: 'E013', name: 'Divya Menon', dept: 'Human Resources', loc: 'Kolkata', role: 'HR Business Partner', manager: VP, hr: VP, exp: 7, skills: 'Communication' },
+  // Data Labs, Bengaluru — HR E011
+  { code: 'E020', name: 'Aditya Saha', dept: 'Data Labs', loc: 'Bengaluru', role: 'Engineering Manager', manager: 'E002', hr: 'E011', exp: 14, skills: 'Python; SQL; Project Management' },
+  { code: 'E021', name: 'Pramit Pal', dept: 'Data Labs', loc: 'Bengaluru', role: 'Software Engineer', manager: 'E020', hr: 'E011', exp: 5, skills: 'Java; SQL; Docker' },
+  { code: 'E022', name: 'Ritika Sen', dept: 'Data Labs', loc: 'Bengaluru', role: 'Data Engineer', manager: 'E020', hr: 'E011', exp: 4, skills: 'Python; SQL; PostgreSQL; AWS' },
+  { code: 'E023', name: 'Karan Malhotra', dept: 'Data Labs', loc: 'Bengaluru', role: 'Data Scientist', manager: 'E020', hr: 'E011', exp: 6, skills: 'Python; Machine Learning; Data Analysis' },
+  { code: 'E024', name: 'Sneha Iyer', dept: 'Data Labs', loc: 'Bengaluru', role: 'Software Engineer', manager: 'E020', hr: 'E011', exp: 2, skills: 'JavaScript; React' },
+  { code: 'E025', name: 'Vikram Joshi', dept: 'Data Labs', loc: 'Bengaluru', role: 'Software Engineer', manager: 'E020', hr: 'E011', exp: 7, skills: 'Java; Node.js', status: 'SERVING_NOTICE' },
+  // Emerge, Bengaluru — HR E011
+  { code: 'E030', name: 'Kavita Rao', dept: 'Emerge', loc: 'Bengaluru', role: 'Engineering Manager', manager: 'E002', hr: 'E011', exp: 13, skills: 'JavaScript; React; Project Management' },
+  { code: 'E031', name: 'Manish Gupta', dept: 'Emerge', loc: 'Bengaluru', role: 'Software Engineer', manager: 'E030', hr: 'E011', exp: 3, skills: 'React; TypeScript; JavaScript' },
+  { code: 'E032', name: 'Farah Khan', dept: 'Emerge', loc: 'Bengaluru', role: 'QA Engineer', manager: 'E030', hr: 'E011', exp: 4, skills: 'Testing; JavaScript' },
+  { code: 'E033', name: 'Rahul Verma', dept: 'Emerge', loc: 'Bengaluru', role: 'Senior Engineer', manager: 'E030', hr: 'E011', exp: 8, skills: 'Node.js; TypeScript; AWS; Docker' },
+  // Insurance and BFS, Pune — HR E012
+  { code: 'E040', name: 'Suresh Patil', dept: 'Insurance', loc: 'Pune', role: 'Project Manager', manager: 'E003', hr: 'E012', exp: 15, skills: 'Insurance Domain; Project Management' },
+  { code: 'E041', name: 'Pooja Deshmukh', dept: 'Insurance', loc: 'Pune', role: 'Business Analyst', manager: 'E040', hr: 'E012', exp: 5, skills: 'Insurance Domain; Data Analysis; SQL' },
+  { code: 'E042', name: 'Amit Kulkarni', dept: 'Insurance', loc: 'Pune', role: 'Software Engineer', manager: 'E040', hr: 'E012', exp: 4, skills: 'Java; SQL; Insurance Domain' },
+  { code: 'E050', name: 'Nandini Rao', dept: 'BFS', loc: 'Pune', role: 'Project Manager', manager: 'E003', hr: 'E012', exp: 16, skills: 'Banking Domain; Project Management' },
+  { code: 'E051', name: 'Gaurav Singh', dept: 'BFS', loc: 'Pune', role: 'Business Analyst', manager: 'E050', hr: 'E012', exp: 6, skills: 'Banking Domain; Data Analysis; Power BI' },
+  { code: 'E052', name: 'Isha Bansal', dept: 'BFS', loc: 'Pune', role: 'Software Engineer', manager: 'E050', hr: 'E012', exp: 3, skills: 'Java; Banking Domain' },
+  // Retail & Diverse and Lifescience, Kolkata — HR E013
+  { code: 'E060', name: 'Debashish Roy', dept: 'Retail & Diverse', loc: 'Kolkata', role: 'Project Manager', manager: 'E003', hr: 'E013', exp: 14, skills: 'Retail Domain; Project Management' },
+  { code: 'E061', name: 'Moumita Das', dept: 'Retail & Diverse', loc: 'Kolkata', role: 'Business Analyst', manager: 'E060', hr: 'E013', exp: 4, skills: 'Retail Domain; Power BI; SQL' },
+  { code: 'E062', name: 'Soham Chatterjee', dept: 'Retail & Diverse', loc: 'Kolkata', role: 'Software Engineer', manager: 'E060', hr: 'E013', exp: 2, skills: 'JavaScript; React; Retail Domain' },
+  { code: 'E070', name: 'Anjali Bose', dept: 'Lifescience', loc: 'Kolkata', role: 'Project Manager', manager: 'E003', hr: 'E013', exp: 13, skills: 'Life Science Domain; Project Management' },
+  { code: 'E071', name: 'Rajat Mukherjee', dept: 'Lifescience', loc: 'Kolkata', role: 'Data Scientist', manager: 'E070', hr: 'E013', exp: 5, skills: 'Python; Machine Learning; Life Science Domain' },
+  { code: 'E072', name: 'Tanya Ghosh', dept: 'Lifescience', loc: 'Kolkata', role: 'Software Engineer', manager: 'E070', hr: 'E013', exp: 3, skills: 'Python; Life Science Domain' },
+  // On the Bench: no reporting manager
+  { code: 'E080', name: 'Neha Kapoor', dept: 'Emerge', loc: 'Bengaluru', role: 'Senior Engineer', hr: 'E011', exp: 6, skills: 'Java; Python; AWS; Docker' },
+  { code: 'E081', name: 'Arjun Das', dept: 'Data Labs', loc: 'Bengaluru', role: 'Data Engineer', hr: 'E011', exp: 5, skills: 'Python; SQL; Machine Learning' }
 ];
 
-const LAST_NAMES = [
-  'Agarwal', 'Banerjee', 'Bhattacharya', 'Chatterjee', 'Chopra', 'Das', 'Desai', 'Dutta', 'Ghosh',
-  'Gupta', 'Iyer', 'Jain', 'Joshi', 'Kapoor', 'Khanna', 'Kulkarni', 'Kumar', 'Menon', 'Mehta',
-  'Mishra', 'Mukherjee', 'Nair', 'Nayak', 'Pal', 'Patel', 'Pillai', 'Rao', 'Reddy', 'Saha',
-  'Sharma', 'Shetty', 'Singh', 'Sinha', 'Subramanian', 'Verma'
-];
-
-type Row = {
-  employeeCode: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  managerEmployeeCode: string;
-  departmentCode: string;
-  locationCode: string;
-  jobPositionCode: string;
-  employmentStatus: string;
-  assignedHrEmployeeCode: string;
-  assignedHrvpEmployeeCode: string;
-  portalRoles: string;
-  portalUserId: string;
-};
-
-let nextIndex = 0;
-const code = (index: number) => `EMP${String(index).padStart(4, '0')}`;
-
-function identity(): {
-  employeeCode: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  portalUserId: string;
-} {
-  nextIndex += 1;
-  const employeeCode = code(nextIndex);
-  /*
-   * Walk the first names fastest and advance the surname once per full pass, so all 500 employees
-   * get a distinct full name: 50 first names x 35 surnames is 1,750 combinations and the first 500
-   * are used in order. A naive `index % length` on both lists repeats a name every 350 rows, which
-   * put ten identical "Aarav Agarwal" entries on the sign-in screen with nothing to tell them apart.
-   */
-  const firstName = FIRST_NAMES[(nextIndex - 1) % FIRST_NAMES.length];
-  const lastName = LAST_NAMES[Math.floor((nextIndex - 1) / FIRST_NAMES.length) % LAST_NAMES.length];
-  // The numeric suffix keeps the identifier unique even if the name lists ever shrink.
-  const handle = `${firstName}.${lastName}.${nextIndex}`.toLowerCase();
-  return {
-    employeeCode,
-    firstName,
-    lastName,
-    email: `${handle}@example.com`,
-    // Explicit rather than derived, so every one of the 500 employees can be found by name on the
-    // sign-in screen. Without a portal user identifier an imported employee can never sign in.
-    portalUserId: handle
-  };
-}
-
-// Statuses vary so the dataset exercises eligibility rules; every leader stays ACTIVE so that no
-// approval chain depends on an inactive employee.
-const icStatus = (index: number) =>
-  index % 37 === 0 ? 'ON_LEAVE' : index % 53 === 0 ? 'INACTIVE' : 'ACTIVE';
-
-function build(): Row[] {
-  const rows: Row[] = [];
-  const scopes = DEPARTMENTS.flatMap((department) =>
-    LOCATIONS_BY_DEPARTMENT[department].map((location) => ({ department, location }))
-  );
-
-  // --- Organisation-level authorities -------------------------------------------------
-  const croPrimary = identity();
-  const croSecondary = identity();
-
-  // --- HR Vice Presidents -------------------------------------------------------------
-  const hrvp1 = identity();
-  const hrvp2 = identity();
-  const hrvpCodeFor = (department: Department) =>
-    HRVP_BY_DEPARTMENT[department] === 1 ? hrvp1.employeeCode : hrvp2.employeeCode;
-
-  // --- HR Business Partners, one per department + location scope -----------------------
-  const hrByScope = new Map<string, string>();
-  const hrPartners = scopes.map(({ department, location }) => {
-    const partner = identity();
-    hrByScope.set(`${department}|${location}`, partner.employeeCode);
-    return { ...partner, department, location };
-  });
-  const hrCodeFor = (department: string, location: string) =>
-    hrByScope.get(`${department}|${location}`)!;
-
-  // --- Department heads ---------------------------------------------------------------
-  const departmentHeads = DEPARTMENTS.map((department) => {
-    const head = identity();
-    return { ...head, department, location: LOCATIONS_BY_DEPARTMENT[department][0] };
-  });
-  const headCodeFor = (department: string) =>
-    departmentHeads.find((head) => head.department === department)!.employeeCode;
-
-  // --- Location managers, one per scope ------------------------------------------------
-  const managerByScope = new Map<string, string>();
-  const locationManagers = scopes.map(({ department, location }) => {
-    const manager = identity();
-    managerByScope.set(`${department}|${location}`, manager.employeeCode);
-    return { ...manager, department, location };
-  });
-
-  const mapping = (department: string, location: string) => ({
-    departmentCode: department,
-    locationCode: location,
-    assignedHrEmployeeCode: hrCodeFor(department, location),
-    assignedHrvpEmployeeCode: hrvpCodeFor(department as Department)
-  });
-
-  rows.push({
-    ...croPrimary,
-    // The topmost authority has no reporting manager, which is a legitimate top-level employee.
-    managerEmployeeCode: '',
-    jobPositionCode: 'CHIEF_RESOURCING_OFFICER',
-    employmentStatus: 'ACTIVE',
-    portalRoles: 'CRO',
-    ...mapping('OPS', 'DEL')
-  });
-
-  rows.push({
-    ...croSecondary,
-    managerEmployeeCode: croPrimary.employeeCode,
-    jobPositionCode: 'CHIEF_RESOURCING_OFFICER',
-    employmentStatus: 'ACTIVE',
-    portalRoles: 'CRO',
-    ...mapping('OPS', 'MUM')
-  });
-
-  rows.push({
-    ...hrvp1,
-    managerEmployeeCode: croPrimary.employeeCode,
-    jobPositionCode: 'HR_VICE_PRESIDENT',
-    employmentStatus: 'ACTIVE',
-    portalRoles: 'EMPLOYEE;HRVP',
-    ...mapping('HR', 'BLR')
-  });
-
-  rows.push({
-    ...hrvp2,
-    managerEmployeeCode: hrvp1.employeeCode,
-    jobPositionCode: 'HR_VICE_PRESIDENT',
-    employmentStatus: 'ACTIVE',
-    portalRoles: 'EMPLOYEE;HRVP',
-    ...mapping('HR', 'KOL')
-  });
-
-  for (const partner of hrPartners) {
-    rows.push({
-      ...partner,
-      // An HR user reports to the HR Vice President of the department they serve, never to the
-      // department's own management line, so an HR approval is never a subordinate reviewing a boss.
-      managerEmployeeCode: hrvpCodeFor(partner.department),
-      jobPositionCode: 'HR_BUSINESS_PARTNER',
-      employmentStatus: 'ACTIVE',
-      portalRoles: 'EMPLOYEE;HR',
-      ...mapping(partner.department, partner.location)
-    });
-  }
-
-  for (const head of departmentHeads) {
-    rows.push({
-      ...head,
-      managerEmployeeCode: croPrimary.employeeCode,
-      jobPositionCode: 'SENIOR_MANAGER',
-      employmentStatus: 'ACTIVE',
-      portalRoles: 'EMPLOYEE;MANAGER',
-      ...mapping(head.department, head.location)
-    });
-  }
-
-  for (const manager of locationManagers) {
-    rows.push({
-      ...manager,
-      managerEmployeeCode: headCodeFor(manager.department),
-      jobPositionCode: 'MANAGER',
-      employmentStatus: 'ACTIVE',
-      portalRoles: 'EMPLOYEE;MANAGER',
-      ...mapping(manager.department, manager.location)
-    });
-  }
-
-  // --- Individual contributors, distributed round-robin across every scope --------------
-  let scopeIndex = 0;
-  while (rows.length < TOTAL_EMPLOYEES) {
-    const { department, location } = scopes[scopeIndex % scopes.length];
-    const positions = IC_POSITIONS[department];
-    const contributor = identity();
-    rows.push({
-      ...contributor,
-      managerEmployeeCode: managerByScope.get(`${department}|${location}`)!,
-      jobPositionCode: positions[scopeIndex % positions.length],
-      employmentStatus: icStatus(rows.length),
-      portalRoles: 'EMPLOYEE',
-      ...mapping(department, location)
-    });
-    scopeIndex += 1;
-  }
-
-  return rows;
-}
-
-async function workbookFor(rows: Row[]): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Employee Internal Transfer Portal';
-  workbook.created = new Date(0);
-  const sheet = workbook.addWorksheet('Employees', { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.addRow([...EMPLOYEE_IMPORT_HEADERS]);
-
-  for (const row of rows) {
-    sheet.addRow([
-      row.employeeCode, row.firstName, row.lastName, row.email, row.managerEmployeeCode,
-      row.departmentCode, row.locationCode, row.jobPositionCode, row.employmentStatus,
-      row.assignedHrEmployeeCode, row.assignedHrvpEmployeeCode, row.portalRoles, row.portalUserId
-    ]);
-  }
-
-  const header = sheet.getRow(1);
-  header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-  header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1D4ED8' } };
-  header.alignment = { vertical: 'middle', horizontal: 'center' };
-  header.height = 24;
-  sheet.columns.forEach((column, index) => {
-    column.width = Math.max(18, EMPLOYEE_IMPORT_HEADERS[index].length + 2);
-  });
-
-  return Buffer.from(await workbook.xlsx.writeBuffer());
-}
-
-/** References as a freshly migrated database would resolve them: reference data, no employees. */
-function referencesFor(rows: Row[]): ResolvedReferences {
-  const asMap = (codes: Iterable<string>) =>
-    new Map([...new Set(codes)].map((value, index) => [value, `id-${index}`]));
-  return {
-    departments: asMap(rows.map((row) => row.departmentCode)),
-    locations: asMap(rows.map((row) => row.locationCode)),
-    jobPositions: asMap(rows.map((row) => row.jobPositionCode)),
-    existingEmployees: new Map(),
-    existingEmployeeCodes: new Set(),
-    existingEmails: new Set(),
-    existingPortalUserIds: new Set(),
-    existingHrAssignments: [],
-    roleIds: asMap(IMPORTABLE_ROLES)
-  };
-}
 
 async function main() {
-  const rows = build();
-  if (rows.length !== TOTAL_EMPLOYEES) {
-    throw new Error(`Expected ${TOTAL_EMPLOYEES} employees, generated ${rows.length}`);
+  const wb = new ExcelJS.Workbook();
+  const sheet = wb.addWorksheet('Employees');
+  sheet.addRow([...COLUMNS]).font = { bold: true };
+  for (const p of people) {
+    const [firstName, ...others] = p.name.split(' ');
+    const cells: Record<string, string | number> = {
+      'Employee Code': p.code, 'First Name': firstName!, 'Last Name': others.join(' '),
+      Email: `${firstName!.toLowerCase()}.${others.join('').toLowerCase()}@example.com`,
+      Department: p.dept, Location: p.loc, Role: p.role, 'Reporting Manager': p.manager ?? '', 'Assigned HR': p.hr ?? '',
+      'HR Vice President': VP, Skills: p.skills ?? '', 'Total Experience': p.exp, 'Employment Status': p.status ?? 'ACTIVE',
+      'Portal User ID': `user-${p.code.toLowerCase()}`, 'Portal Roles': p.roles ?? ''
+    };
+    sheet.addRow(COLUMNS.map((c) => cells[c]));
   }
+  COLUMNS.forEach((_, i) => { sheet.getColumn(i + 1).width = 22; });
 
-  const buffer = await workbookFor(rows);
-
-  // Round-trip through the real parser and validator. This is the guarantee of consistency.
-  const parsed = await new XlsxEmployeeFileParser(TOTAL_EMPLOYEES).parse(buffer);
-  if (parsed.length !== TOTAL_EMPLOYEES) {
-    throw new Error(`Parser read ${parsed.length} rows, expected ${TOTAL_EMPLOYEES}`);
-  }
-  const errors = [
-    ...validateEmployeeRows(parsed),
-    ...validateReferences(parsed, referencesFor(rows))
-  ];
-  if (errors.length > 0) {
-    console.error(errors.slice(0, 20));
-    throw new Error(`Generated workbook failed import validation with ${errors.length} error(s)`);
-  }
-
-  const output = resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    '../../../sample-data/employee-import-sample-500.xlsx'
-  );
-  await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, buffer);
-
-  const distinctNames = new Set(rows.map((row) => `${row.firstName} ${row.lastName}`)).size;
-  if (distinctNames !== rows.length) {
-    throw new Error(`Expected ${rows.length} distinct employee names, generated ${distinctNames}`);
-  }
-
-  const roleCount = (role: string) =>
-    rows.filter((row) => row.portalRoles.split(';').includes(role)).length;
-  console.info('sample employee workbook written', {
-    output,
-    employees: rows.length,
-    departments: new Set(rows.map((row) => row.departmentCode)).size,
-    locations: new Set(rows.map((row) => row.locationCode)).size,
-    jobPositions: new Set(rows.map((row) => row.jobPositionCode)).size,
-    hrScopes: new Set(rows.map((row) => `${row.departmentCode}|${row.locationCode}`)).size,
-    portalUsers: new Set(rows.map((row) => row.portalUserId)).size,
-    distinctNames,
-    managers: roleCount('MANAGER'),
-    hr: roleCount('HR'),
-    hrvp: roleCount('HRVP'),
-    cro: roleCount('CRO'),
-    validationErrors: 0
-  });
+  const out = resolve(dirname(fileURLToPath(import.meta.url)), '../../../sample-data/employee-import-sample.xlsx');
+  mkdirSync(dirname(out), { recursive: true });
+  await wb.xlsx.writeFile(out);
+  console.log(`Wrote ${people.length} employees to ${out}`);
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+await main();

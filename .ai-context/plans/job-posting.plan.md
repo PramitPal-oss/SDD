@@ -16,10 +16,10 @@ Feature code lives under `apps/api/src/features/` and `apps/web/src/`. No new se
 Decisions:
 - Published postings are read-only; the only changes are withdraw and reassign.
 - A posting is flagged `needs_reassignment` by the import or transfer when its owner leaves or changes department.
-- Closing is a state check run on read and by a daily job, so the demo does not depend on a scheduler.
+- Closing is a state check run on read and by a timer inside the API, so the demo needs no external scheduler.
 
 ## Data Model
-- New migration 014: `job_postings` (public id sequence `JOB-nnnnnn`, owner, hiring manager, department, location, role, openings, min experience, closing date, status, needs_reassignment) and `job_posting_skills(posting_id, skill_id, kind MUST|GOOD)`.
+- Tables in `apps/api/migrations/001_schema.sql`: `job_postings` (public id sequence `JOB-nnnnnn`, poster, hiring manager, department, location, role, openings, min and max experience, closing date, status, closed reason, `needs_reassignment`) and `job_posting_skills(posting_id, skill_id, kind MUST|GOOD)`.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

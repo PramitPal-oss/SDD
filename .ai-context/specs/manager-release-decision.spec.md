@@ -4,7 +4,7 @@
 manager-release-decision
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-006
@@ -22,8 +22,8 @@ Let an employee's current manager approve (with a release date) or reject an app
 
 ## API Contract
 
-### manager-release-decision.API01 — GET /api/v1/manager/decisions?status=PENDING_MANAGER
-Applications waiting for the caller. `{ items:[...], total }`
+### manager-release-decision.API01 — GET /api/v1/manager/decisions?scope=pending|history
+`scope=pending` (default): applications waiting for the caller. `scope=history`: the caller's past decisions. `{ items:[...], total }`
 
 ### manager-release-decision.API02 — POST /api/v1/applications/{id}/manager-decision
 Approve: `{ "decision": "APPROVED", "releaseDate": "2027-02-15" }`

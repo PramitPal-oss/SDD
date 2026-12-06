@@ -4,7 +4,7 @@
 application-tracking
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-011
@@ -25,12 +25,15 @@ _{ items:[...], total }_
 
 ### application-tracking.API02 — GET /api/v1/applications/{id}
 ```json
-{ "applicationId":"APP-000001", "posting":{...}, "matchPercent":82, "status":"IN_INTERVIEW",
-  "stages":[{ "name":"Applied","state":"DONE","at":"..." },{ "name":"Current manager","state":"DONE" },
+{ "applicationId":"APP-000001", "posting":{...}, "matchPercent":82, "status":"IN_INTERVIEWS",
+  "statusLabel":"Released by the current manager",
+  "stages":[{ "name":"Applied","state":"DONE" },{ "name":"Manager review","state":"DONE" },
             { "name":"Interviews","state":"CURRENT" },{ "name":"Selected","state":"PENDING" },{ "name":"Transferred","state":"PENDING" }],
-  "pendingWith":"HR", "releaseDate":"2027-02-15", "effectiveDate":null, "endedReason":null }
+  "pendingWith":{ "role":"HR", "name":"Nikhil Rao" }, "ended":false,
+  "releaseDate":"2027-02-15", "effectiveDate":null, "interviewRounds":[...] }
 ```
-The manager's rejection comment is never returned.
+Stage states: DONE, CURRENT, PENDING, SKIPPED (Bench has no manager step), ENDED. `pendingWith.role` is `CURRENT_MANAGER` or `HR`.
+The manager's rejection comment (`managerComment`) is returned only to the current manager and the employee's HR, never to the employee.
 
 **Exceptions:**
 

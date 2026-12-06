@@ -18,8 +18,7 @@ Decisions:
 - Posting owners whose department changes are flagged for reassignment.
 
 ## Data Model
-- New migration 016: `applications.transferred_at`, `blocked_reason`.
-- Reuses `department_hr_assignments` (department, location, HR).
+- `applications.blocked_reason` and the effective date; the transfer updates `employees` (department, location, role, manager, HR).
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

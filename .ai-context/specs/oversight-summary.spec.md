@@ -4,7 +4,7 @@
 oversight-summary
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-014
@@ -24,8 +24,13 @@ Give the CEO, CTO, Head of HR and Operations Head a simple view of internal mobi
 Success 200:
 ```json
 { "period":{"from":"...","to":"..."},
-  "totals":{ "openPostings":8, "applications":41, "inInterview":6, "selected":5, "transferred":4, "rejected":12, "benchCount":9 },
-  "byDepartment":[{ "department":"Data Labs", "postings":3, "applications":14, "transfersIn":2, "transfersOut":1 }] }
+  "postings":{ "totals":{ "published":10, "open":8, "closed":1, "withdrawn":1 },
+               "byDepartment":[{ "department":"Data Labs", "published":3, "open":2, "closed":1, "withdrawn":0 }] },
+  "applications":{ "total":41, "byStatus":{ "APPLIED":6, "TRANSFERRED":4 } },
+  "managerDecisions":{ "decided":20, "averageDaysToDecide":2.5, "waitedMoreThanFiveDays":3, "stillWaitingMoreThanFiveDays":1 },
+  "timeToFill":{ "filledPostings":4, "averageDaysToFill":12.0 },
+  "movement":[{ "department":"Data Labs", "movedIn":2, "movedOut":1, "net":1 }],
+  "rejections":{ "byManager":5, "afterInterview":2 } }
 ```
 
 **Exceptions:**

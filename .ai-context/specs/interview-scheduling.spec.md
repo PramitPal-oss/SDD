@@ -4,7 +4,7 @@
 interview-scheduling
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-008
@@ -26,10 +26,10 @@ Let the employee's assigned HR schedule any number of interview rounds, record e
 HR worklist of applications in the interview stage.
 
 ### interview-scheduling.API02 — POST /api/v1/applications/{id}/interview-rounds
-`{ "scheduledAt":"2027-01-20T10:00:00Z", "mode":"ONLINE|ONSITE", "interviewerName":"string", "note":"string?" }` — 201
+`{ "name":"Technical", "scheduledAt":"2027-01-20T10:00:00Z", "mode":"ONLINE|IN_PERSON", "venueOrLink":"string?", "interviewers":["Ravi","Sana"], "notes":"string?" }` — 201: the round plus `warnings:[{code:"INTERVIEW_OVERLAP",message}]` when it overlaps another interview (a warning, never a block)
 
 ### interview-scheduling.API03 — PATCH /api/v1/applications/{id}/interview-rounds/{roundId}
-Reschedule `{ scheduledAt }` or cancel `{ "cancelled": true }` — 200
+Reschedule (`name`, `scheduledAt`, `mode`, `venueOrLink`, `interviewers`, `notes`) or cancel `{ "cancelled": true }` — 200
 
 ### interview-scheduling.API04 — POST /api/v1/applications/{id}/interview-rounds/{roundId}/result
 `{ "result":"PASSED|FAILED|NO_SHOW", "feedback":"string?" }` — 200. May be corrected until the employee is selected; the change is audited.

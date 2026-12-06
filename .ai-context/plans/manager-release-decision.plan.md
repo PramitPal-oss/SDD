@@ -17,7 +17,7 @@ Decisions:
 - A rejection comment is stored but only returned to the manager and Super Administrator.
 
 ## Data Model
-- New migration 015 adds `application_reminders(application_id, sent_by, sent_at)` and `application_events` (the audit trail).
+- Tables in `apps/api/migrations/001_schema.sql`: `application_reminders(application_id, sent_by, sent_at)` and `audit_events` (the audit trail).
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

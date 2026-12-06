@@ -4,21 +4,21 @@
 .ai-context/plans/portal-authentication.plan.md
 
 ## Sequence
-- [ ] portal-authentication.T01 — Tests for every UT (RED)
+- [x] portal-authentication.T01 — Tests for every UT (RED)
     — Acceptance: portal-authentication.AC1–portal-authentication.AC6
-    — State: Not Started
-- [ ] portal-authentication.T02 — Session create, read, delete
+    — State: In Review
+- [x] portal-authentication.T02 — Session create, read, delete
     — Acceptance: portal-authentication.AC1, portal-authentication.AC4
-    — State: Not Started
-- [ ] portal-authentication.T03 — Active-status checks
+    — State: In Review
+- [x] portal-authentication.T03 — Active-status checks
     — Acceptance: portal-authentication.AC3, portal-authentication.AC5
-    — State: Not Started
-- [ ] portal-authentication.T04 — Setting gate and 401 guard
+    — State: In Review
+- [x] portal-authentication.T04 — Setting gate and 401 guard
     — Acceptance: portal-authentication.AC2, portal-authentication.AC6
-    — State: Not Started
-- [ ] portal-authentication.T05 — Sign-in page
+    — State: In Review
+- [x] portal-authentication.T05 — Sign-in page
     — Acceptance: portal-authentication.AC1
-    — State: Not Started
+    — State: In Review
 
 ## Task rules
 - One task at a time, referenced by ID. Task states: Not Started, In Progress, In Review, Merged.

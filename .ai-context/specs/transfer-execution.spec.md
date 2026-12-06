@@ -4,7 +4,7 @@
 transfer-execution
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-009
@@ -25,7 +25,7 @@ When the effective date arrives, move the selected employee to the new departmen
 ### transfer-execution.API01 — POST /api/v1/admin/transfers/process-due
 Roles: SUPER_ADMIN (demo trigger; the same job also runs daily).
 Request: `{ "asOf": "2027-02-15" }` (optional, demo only). 
-Success 200: `{ "processed": 3, "blocked": 1, "alreadyDone": 0 }`
+Success 200: `{ "processed": 3, "blocked": 1, "cancelled": 0, "alreadyDone": 0 }` (`cancelled`: the employee left before the date)``
 
 **Exceptions:**
 

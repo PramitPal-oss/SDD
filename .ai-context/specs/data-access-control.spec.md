@@ -4,7 +4,7 @@
 data-access-control
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-012

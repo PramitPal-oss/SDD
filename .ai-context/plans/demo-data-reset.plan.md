@@ -17,7 +17,7 @@ Decisions:
 - TRUNCATE names every table with no CASCADE, so a forgotten table fails loudly.
 
 ## Data Model
-- No schema change; the table list is updated for the new tables.
+- No schema change; the reset script lists every journey table and keeps reference data, the skills list and one Super Administrator.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

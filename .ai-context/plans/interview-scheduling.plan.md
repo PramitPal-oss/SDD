@@ -19,7 +19,7 @@ Decisions:
 - Overlap warning is returned to HR only.
 
 ## Data Model
-- New migration 016: `interview_rounds(id, application_id, round_no, scheduled_at, mode, interviewer_name, note, result, feedback, cancelled)`; `applications.selected_at`.
+- Table in `apps/api/migrations/001_schema.sql`: `interview_rounds(id, application_id, seq, name, scheduled_at, mode, venue_or_link, interviewers, notes, result, feedback, cancelled)`.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

@@ -4,7 +4,7 @@
 portal-authentication
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-002
@@ -22,11 +22,11 @@ Let a person sign in as one of the portal accounts and receive the capabilities 
 ## API Contract
 
 ### portal-authentication.API01 — GET /api/v1/auth/accounts
-Lists accounts that may sign in: `{ items:[{ userId, displayName, roles }] }`.
+Lists accounts that may sign in: `{ items:[{ userId, displayName, employeeCode, department, roles }], total }`. Searchable with `?q=` by name or employee code.
 
 ### portal-authentication.API02 — POST /api/v1/auth/session
 Request: `{ "userId": "string" }`
-**Success — 201:** `{ "userId", "displayName", "roles":[...], "capabilities":[...] }` and sets the session cookie.
+**Success — 201:** `{ "userId", "employeeCode", "displayName", "capabilities":[...] }` and sets the session cookie.
 
 ### portal-authentication.API03 — GET /api/v1/auth/session
 Returns the current session (same shape), or 401.

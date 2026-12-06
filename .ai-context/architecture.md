@@ -9,13 +9,13 @@ Browser (React) ──HTTP/JSON──> API (Express, TypeScript) ──SQL──
                                    │
                                    └──SMTP──> Mailpit (demo mail)
 ```
-Docker Compose runs the database, API and web app. The web app is served at `localhost:8080`.
+Docker Compose runs the database, API, web app and Mailpit. The web app is at `localhost:8080`, Swagger UI at `localhost:4000/api/docs`, caught emails at `localhost:8025`.
 
 ## 3. Frontend
-React with TanStack Query, Axios and React Router; Tailwind and shadcn components (ADR-0002). Pages: sign-in, openings, my applications, post a job, my postings, applicants, decisions, HR interviews, notifications, oversight summary, admin (skills, import).
+React with TanStack Query, Axios and React Router; Tailwind and shadcn components (ADR-0002). Screens: sign-in, job openings, my applications, approvals, job postings (with form), applicants, team progress, interviews, notifications, overview, admin (import, skills, due transfers). The menu shows only what the user's role allows; the API checks again.
 
 ## 4. Backend
-Feature folders under `apps/api/src/features/`, each with routes, service, repository and tests. Zod validates input. Errors use `{code, message}`.
+Module folders under `apps/api/src/modules/`, each with its routes (and service where needed). Data access is plain SQL through `pg` — no ORM. Zod validates input. Errors use `{code, message}`. Swagger is served from `modules/docs`.
 
 | Feature | Spec |
 |---|---|
@@ -33,10 +33,11 @@ One shared check decides who can see a record (data-access-control). Capabilitie
 ```text
 Draft ─publish─> OPEN ─closing date / filled / withdrawn─> CLOSED or WITHDRAWN
 
-Application: PENDING_MANAGER ─approve─> IN_INTERVIEW ─select─> SELECTED ─effective date─> TRANSFERRED
-                  │                          │
-                  └─reject─> ended           └─failed round─> ended
-Bench employees start at IN_INTERVIEW.
+Application: APPLIED ─approve─> MANAGER_APPROVED ─first round─> IN_INTERVIEWS ─select─> SELECTED ─effective date─> TRANSFERRED
+                │                                          │
+                └─reject─> MANAGER_REJECTED                └─failed round─> INTERVIEW_REJECTED
+Bench employees start at MANAGER_APPROVED (no manager step).
+Other endings: WITHDRAWN, POSITION_FILLED, POSTING_CLOSED, POSTING_WITHDRAWN, EMPLOYEE_LEFT.
 ```
 
 ## 8. Matching
@@ -51,13 +52,13 @@ Bench employees start at IN_INTERVIEW.
 Written in the same transaction as the event. Email is sent afterwards through SMTP; a failure is recorded and shown to HR, never raised to the user.
 
 ## 11. Time-based work
-Closing dates and due transfers are applied by a daily job and also on read. The demo has a button for the Super Administrator to run the transfer job at once.
+Closing dates and due transfers are applied by a timer in the API (every few minutes, `SWEEP_INTERVAL_SECONDS`) and also on read. The demo has a button for the Super Administrator to run the transfer job at once.
 
 ## 12. Audit
-Every decision, result correction, selection and record view writes an append-only row to `application_events`.
+Every decision, result correction, selection and record view writes an append-only row to `audit_events`.
 
 ## 13. Testing
-Jest and Supertest for the API, Vitest for the web, written test-first. The match function is pure and tested without a database.
+Jest and Supertest for the API (against a separate test database), Vitest for the web, written test-first. The match function is pure and tested without a database.
 
 ## 14. Demo reset
 `npm run demo:reset` empties employees and everything derived, keeps reference data and skills, and re-creates the Super Administrator.

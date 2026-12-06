@@ -17,7 +17,7 @@ Decisions:
 - Retire instead of delete so old postings keep their skills.
 
 ## Data Model
-- New migration 013: `skills(id, name, name_key unique, retired, created_at)`.
+- Table in `apps/api/migrations/001_schema.sql`: `skills(id, name, name_key unique, retired, created_at)`.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

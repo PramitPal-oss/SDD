@@ -4,7 +4,7 @@
 applicant-review
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-007
@@ -23,11 +23,12 @@ Let the hiring manager see who applied to their posting, ranked by match, but on
 ### applicant-review.API01 — GET /api/v1/job-postings/{id}/applicants?limit=&offset=
 Success 200:
 ```json
-{ "items":[{ "applicationId":"APP-000001", "employeeName":"string", "currentDepartment":"string",
-  "matchPercent":82, "experienceMet":true, "matchedSkills":[], "missingSkills":[],
-  "releaseDate":"2027-02-15", "status":"IN_INTERVIEW" }],
-  "total": 12, "counts": { "released": 12, "waitingForCurrentManager": 4 } }
+{ "items":[{ "applicationId":"APP-000001", "employee":{ "name":"string", "department":"string", "location":"string", "benched":false },
+  "tag":null, "experienceYears":6, "skills":["Java"], "matchPercent":82, "experienceMet":true, "relocation":false,
+  "matchedSkills":[], "missingSkills":[], "releaseDate":"2027-02-15", "status":"IN_INTERVIEWS", "statusLabel":"…", "appliedAt":"…" }],
+  "total": 12, "counts": { "waitingForCurrentManager": 4, "released": 12, "inInterviews": 3, "selected": 1 } }
 ```
+`tag` is `"Bench"` for an employee with no manager.
 Applicants waiting for their manager are counted, not listed.
 
 ### applicant-review.API02 — GET /api/v1/job-postings/{id}/applicants/{applicationId}

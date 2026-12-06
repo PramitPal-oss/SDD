@@ -13,7 +13,7 @@ Employee, manager, HR, HR Vice President, CEO, CTO, Head of HR, Head of Operatio
 `BRD.md` → `specs/` → `plans/` → `tasks/` → `test_cases/`, with `constitution.md` setting the rules and `status.md` tracking progress. One spec per BRD entry (BRD-001 to BRD-014).
 
 ## 5. Stack
-Node, Express, TypeScript, Zod, PostgreSQL 18 (API); React, TanStack Query, Axios, React Router, Tailwind (web); Jest, Supertest, Vitest; Docker Compose; Mailpit.
+Node, Express, TypeScript, Zod, plain SQL with `pg`, PostgreSQL 18, Swagger UI (API); React, TanStack Query, Axios, React Router, Tailwind (web); Jest, Supertest, Vitest; Docker Compose; Mailpit.
 
 ## 6. Scope limits
 A demo: no payroll, IT or facilities steps; no external candidates; no password sign-in; not for production.

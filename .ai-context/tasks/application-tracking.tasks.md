@@ -4,21 +4,21 @@
 .ai-context/plans/application-tracking.plan.md
 
 ## Sequence
-- [ ] application-tracking.T01 — Tests for every UT (RED)
+- [x] application-tracking.T01 — Tests for every UT (RED)
     — Acceptance: application-tracking.AC1–application-tracking.AC8
-    — State: Not Started
-- [ ] application-tracking.T02 — Composer
+    — State: In Review
+- [x] application-tracking.T02 — Composer
     — Acceptance: application-tracking.AC4, application-tracking.AC5, application-tracking.AC6, application-tracking.AC7
-    — State: Not Started
-- [ ] application-tracking.T03 — Views and filters
+    — State: In Review
+- [x] application-tracking.T03 — Views and filters
     — Acceptance: application-tracking.AC1, application-tracking.AC2, application-tracking.AC3
-    — State: Not Started
-- [ ] application-tracking.T04 — Visibility
+    — State: In Review
+- [x] application-tracking.T04 — Visibility
     — Acceptance: application-tracking.AC8
-    — State: Not Started
-- [ ] application-tracking.T05 — Progress page
+    — State: In Review
+- [x] application-tracking.T05 — Progress page
     — Acceptance: application-tracking.AC4
-    — State: Not Started
+    — State: In Review
 
 ## Task rules
 - One task at a time, referenced by ID. Task states: Not Started, In Progress, In Review, Merged.

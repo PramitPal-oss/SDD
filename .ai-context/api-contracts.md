@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-An index of every endpoint and the specification that owns its contract. This is a **map, not the contract**: payloads, status codes and errors live in the spec named against each endpoint.
+An index of every endpoint and the specification that owns its contract. This is a **map, not the contract**: payloads, status codes and errors live in the spec named against each endpoint. The running API describes itself at `/api/docs` (Swagger UI) and `/api/docs.json` (OpenAPI 3.0).
 
 ## 2. Conventions
 
@@ -25,6 +25,7 @@ An index of every endpoint and the specification that owns its contract. This is
 | GET | `/api/v1/job-postings/{id}/applicants?limit=&offset=` | [applicant-review](specs/applicant-review.spec.md) |
 | GET | `/api/v1/job-postings/{id}/applicants/{applicationId}` | [applicant-review](specs/applicant-review.spec.md) |
 | GET | `/api/v1/applications/{id}` | [application-tracking](specs/application-tracking.spec.md) |
+| GET | `/api/v1/reference` | [job-posting](specs/job-posting.spec.md) |
 | GET | `/api/v1/me` | [data-access-control](specs/data-access-control.spec.md) |
 | GET | `/api/v1/admin/employees/import-template` | [employee-data-import](specs/employee-data-import.spec.md) |
 | POST | `/api/v1/admin/employees/import` | [employee-data-import](specs/employee-data-import.spec.md) |
@@ -43,7 +44,7 @@ An index of every endpoint and the specification that owns its contract. This is
 | PATCH | `/api/v1/job-postings/{id}` | [job-posting](specs/job-posting.spec.md) |
 | DELETE | `/api/v1/job-postings/{id}` | [job-posting](specs/job-posting.spec.md) |
 | POST | `/api/v1/job-postings/{id}/reassignment` | [job-posting](specs/job-posting.spec.md) |
-| GET | `/api/v1/manager/decisions?status=PENDING_MANAGER` | [manager-release-decision](specs/manager-release-decision.spec.md) |
+| GET | `/api/v1/manager/decisions?scope=pending|history` | [manager-release-decision](specs/manager-release-decision.spec.md) |
 | POST | `/api/v1/applications/{id}/manager-decision` | [manager-release-decision](specs/manager-release-decision.spec.md) |
 | PATCH | `/api/v1/applications/{id}/release-date` | [manager-release-decision](specs/manager-release-decision.spec.md) |
 | POST | `/api/v1/applications/{id}/reminders` | [manager-release-decision](specs/manager-release-decision.spec.md) |

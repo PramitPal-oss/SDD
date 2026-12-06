@@ -4,7 +4,7 @@
 job-application
 
 ## Status
-Draft v1.0
+In Review v1.0
 
 ## Linked BRD
 .ai-context/BRD.md#BRD-005
@@ -30,7 +30,7 @@ Success 200: `{ items:[{ id, title, department, location, matchPercent, experien
 Detail with matched and missing skills.
 
 ### job-application.API03 — POST /api/v1/job-openings/{id}/applications
-Request: `{}` · Success 201: `{ applicationId, status:"PENDING_MANAGER", matchPercent }`
+Request: `{}` · Success 201: `{ applicationId, status:"APPLIED", matchPercent, experienceMet, bench }` — a Bench employee gets `status:"MANAGER_APPROVED"` (no manager step) and `bench:true`
 
 ### job-application.API04 — POST /api/v1/applications/{id}/withdrawal
 Success 200: `{ status:"WITHDRAWN" }`
@@ -65,10 +65,10 @@ Success 200: `{ status:"WITHDRAWN" }`
 |---|---|---|---|
 | job-application.UT01 | AC1 | Three postings | Sorted by match |
 | job-application.UT02 | AC2 | Example above | 62 |
-| job-application.UT03 | AC3 | Apply | PENDING_MANAGER |
+| job-application.UT03 | AC3 | Apply | APPLIED |
 | job-application.UT04 | AC4 | After rejection | Not listed, apply 409 |
 | job-application.UT05 | AC5 | Serving notice | 403 |
-| job-application.UT06 | AC6 | Bench employee | Status goes to HR |
+| job-application.UT06 | AC6 | Bench employee | Status MANAGER_APPROVED, waiting for HR |
 | job-application.UT07 | AC7 | Second apply | 409 |
 | job-application.UT08 | AC8 | Withdraw | WITHDRAWN, reappears |
 | job-application.UT09 | AC9 | Skill added after applying | Match unchanged |

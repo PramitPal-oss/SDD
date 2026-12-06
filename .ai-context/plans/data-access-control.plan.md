@@ -19,7 +19,7 @@ Decisions:
 - Capabilities are computed per request: manager has reports; HR is in the mapping.
 
 ## Data Model
-- Reuses `application_events` for audit.
+- Reuses `audit_events` for audit and `employee_effective_hr` (a view) to find an employee's HR.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

@@ -19,7 +19,7 @@ Decisions:
 - Message text is built from fields the recipient is allowed to see.
 
 ## Data Model
-- New migration 017: `notifications(id, recipient_id, type, title, body, link, read_at, email_status, email_error, created_at)`.
+- Table in `apps/api/migrations/001_schema.sql`: `notifications(id, recipient_id, type, title, body, link, read_at, email_status, email_error, created_at)`.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

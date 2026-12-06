@@ -13,7 +13,7 @@ export const SESSION_QUERY_KEY = ['session'] as const;
 interface SessionContextValue {
   user: SignedInUser | null;
   status: 'pending' | 'ready' | 'error';
-  signIn: (portalUserId: string) => Promise<void>;
+  signIn: (userId: string) => Promise<void>;
   signOut: () => Promise<void>;
   signingIn: boolean;
   /** Discards the session and every cached view. Used when a call reports the session has gone. */
@@ -25,7 +25,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 interface Props {
   children: ReactNode;
   loadSession?: () => Promise<SignedInUser | null>;
-  signIn?: (portalUserId: string) => Promise<SignedInUser>;
+  signIn?: (userId: string) => Promise<SignedInUser>;
   signOut?: () => Promise<void>;
 }
 
@@ -92,8 +92,8 @@ export function SessionProvider({
     () => ({
       user: session.data ?? null,
       status: session.isPending ? 'pending' : session.isError ? 'error' : 'ready',
-      signIn: async (portalUserId: string) => {
-        await signInMutation.mutateAsync(portalUserId);
+      signIn: async (userId: string) => {
+        await signInMutation.mutateAsync(userId);
       },
       signOut: async () => {
         await signOutMutation.mutateAsync();

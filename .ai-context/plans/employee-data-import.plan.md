@@ -21,8 +21,7 @@ Decisions:
 - The Super Administrator row is never touched by an import.
 
 ## Data Model
-- New migration 013: `employees` gains `total_experience_years`, `employment_status`; new `employee_skills(employee_id, skill_id)`.
-- Reporting manager nullable (null = Bench).
+- Tables in `apps/api/migrations/001_schema.sql`: `employees` (with `total_experience_years`, `employment_status`, `manager_id` null = Bench, `hr_employee_id`), `employee_skills`, `portal_roles`, `hr_assignments`, `department_hrvp`.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

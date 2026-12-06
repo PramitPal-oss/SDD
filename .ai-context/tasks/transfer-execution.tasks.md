@@ -4,24 +4,24 @@
 .ai-context/plans/transfer-execution.plan.md
 
 ## Sequence
-- [ ] transfer-execution.T01 — Tests for every UT (RED)
+- [x] transfer-execution.T01 — Tests for every UT (RED)
     — Acceptance: transfer-execution.AC1–transfer-execution.AC9
-    — State: Not Started
-- [ ] transfer-execution.T02 — Field updates and Bench case
+    — State: In Review
+- [x] transfer-execution.T02 — Field updates and Bench case
     — Acceptance: transfer-execution.AC1, transfer-execution.AC9
-    — State: Not Started
-- [ ] transfer-execution.T03 — HR resolution and blocks
+    — State: In Review
+- [x] transfer-execution.T03 — HR resolution and blocks
     — Acceptance: transfer-execution.AC3, transfer-execution.AC4, transfer-execution.AC5
-    — State: Not Started
-- [ ] transfer-execution.T04 — Idempotence and future dates
+    — State: In Review
+- [x] transfer-execution.T04 — Idempotence and future dates
     — Acceptance: transfer-execution.AC2, transfer-execution.AC6
-    — State: Not Started
-- [ ] transfer-execution.T05 — Left-before-date
+    — State: In Review
+- [x] transfer-execution.T05 — Left-before-date
     — Acceptance: transfer-execution.AC8
-    — State: Not Started
-- [ ] transfer-execution.T06 — Notifications
+    — State: In Review
+- [x] transfer-execution.T06 — Notifications
     — Acceptance: transfer-execution.AC7
-    — State: Not Started
+    — State: In Review
 
 ## Task rules
 - One task at a time, referenced by ID. Task states: Not Started, In Progress, In Review, Merged.

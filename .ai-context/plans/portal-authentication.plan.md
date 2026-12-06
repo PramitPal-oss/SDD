@@ -18,7 +18,7 @@ Decisions:
 - Capabilities are computed per request from the data, see data-access-control.
 
 ## Data Model
-- Reuses `portal_sessions` (migration 008). No schema change.
+- Table in `apps/api/migrations/001_schema.sql`: `sessions` (SHA-256 hash of the token, employee, expiry, revoked time). The cookie holds the raw token; it is never stored.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

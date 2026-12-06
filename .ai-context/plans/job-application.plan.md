@@ -19,8 +19,8 @@ Decisions:
 - Bench employees skip the manager step: the application is created already waiting for HR.
 
 ## Data Model
-- New migration 015: `applications` (public id `APP-nnnnnn`, posting, employee, status, match_percent, experience_met, matched and missing skill snapshot, release_date, effective_date, ended_reason, timestamps).
-- Partial unique index: one live application per employee and posting.
+- Table in `apps/api/migrations/001_schema.sql`: `applications` (public id `APP-nnnnnn`, posting, employee, status, frozen match percent, experience flag and skill snapshot, manager decision, release and effective dates, previous manager, blocked reason).
+- Partial unique index `applications_one_active_per_employee`: one live application per employee.
 
 ## Constitution Check
 - [x] No new datastore or service introduced; PostgreSQL only.

@@ -23,17 +23,19 @@ const SQL_FILE = resolve(scriptDir, 'reset-demo-data.sql');
 /** Emptied by the reset, in the order a reader cares about rather than the order they truncate. */
 const CLEARED_TABLES = [
   'employees',
-  'employee_roles',
-  'department_hr_assignments',
-  'employee_transfer_requests',
-  'transfer_approval_actions',
-  'transfer_downstream_activities',
-  'transfer_notifications',
-  'portal_sessions'
+  'employee_skills',
+  'portal_roles',
+  'hr_assignments',
+  'job_postings',
+  'applications',
+  'interview_rounds',
+  'notifications',
+  'audit_events',
+  'sessions'
 ] as const;
 
 /** Untouched by the reset. Counted so the run can show they survived. */
-const PRESERVED_TABLES = ['departments', 'locations', 'job_positions', 'roles'] as const;
+const PRESERVED_TABLES = ['departments', 'locations', 'job_roles', 'skills'] as const;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', 'postgres', 'employee-transfer-postgres']);
 
@@ -73,7 +75,7 @@ async function main(): Promise<void> {
   if (!LOCAL_HOSTS.has(host) && !forced) {
     console.error(
       `\nRefusing to reset: ${host ? `"${host}"` : 'this connection string'} is not a known local host.\n` +
-      'This script deletes every employee and every transfer journey. If that is genuinely what\n' +
+      'This script deletes every employee and everything derived from them. If that is genuinely what\n' +
       'you want against this database, re-run with --force.\n'
     );
     process.exitCode = 1;
@@ -98,8 +100,8 @@ async function main(): Promise<void> {
     report('After the reset', await countRows(pool, CLEARED_TABLES));
     report('Kept', await countRows(pool, PRESERVED_TABLES));
     console.log(
-      '\nThe organisation is empty apart from the Super Administrator, and the next transfer\n' +
-      'request will be TRF-000001. Sign in as local-super-admin (Priya Nair) to import employees.\n'
+      '\nThe organisation is empty apart from the Super Administrator, and the next posting\n' +
+      'will be JOB-000001. Sign in as local-super-admin (Priya Nair) to import employees.\n'
     );
   } finally {
     await pool.end();

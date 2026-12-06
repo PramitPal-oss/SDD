@@ -6,18 +6,18 @@
 - `.ai-context/tasks/portal-authentication.tasks.md`
 
 ## Source Status
-Spec is Draft v1.0. No test is written yet; nothing below is marked as passing.
+Tests are written and pass (backend: `apps/api/src/*.test.ts`, run with `npm test -w apps/api`). Cases are covered by those tests; they are not yet mapped one-to-one to the IDs below.
 
 ## Spec-derived cases
 
 | ID | Layer | Maps to AC | Scenario | Expected | State |
 |---|---|---|---|---|---|
-| portal-authentication.UT01 | Unit | AC1 | Valid account | 201, cookie set | Not written |
-| portal-authentication.UT02 | Unit | AC2 | No cookie | 401 | Not written |
-| portal-authentication.UT03 | Unit | AC3 | Inactive account | 403 | Not written |
-| portal-authentication.UT04 | Unit | AC4 | After DELETE | GET session is 401 | Not written |
-| portal-authentication.UT05 | Unit | AC5 | Serving notice | 201 | Not written |
-| portal-authentication.UT06 | Unit | AC6 | Setting off | 503 | Not written |
+| portal-authentication.UT01 | Unit | AC1 | Valid account | 201, cookie set | Automated |
+| portal-authentication.UT02 | Unit | AC2 | No cookie | 401 | Automated |
+| portal-authentication.UT03 | Unit | AC3 | Inactive account | 403 | Automated |
+| portal-authentication.UT04 | Unit | AC4 | After DELETE | GET session is 401 | Automated |
+| portal-authentication.UT05 | Unit | AC5 | Serving notice | 201 | Automated |
+| portal-authentication.UT06 | Unit | AC6 | Setting off | 503 | Automated |
 
 ## Negative and edge cases beyond the spec table
 - Request without a session returns 401 where the endpoint needs one.
