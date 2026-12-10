@@ -6,7 +6,7 @@
 |---|---|
 | **Version** | 1.1 |
 | **Status** | Final — all business decisions confirmed |
-| **Date** | 2026-12-10 |
+| **Date** | 2026-12-07 |
 | **Applies to** | The Employee Internal Transfer Digital Journey |
 | **Change in 1.1** | The hiring manager shortlists released applicants for interview, or declines them with a reason (BR-007.6 to BR-007.9). HR interviews only shortlisted applicants |
 

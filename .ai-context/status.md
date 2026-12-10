@@ -1,5 +1,5 @@
 # Project Status Board
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-07_
 
 Spec lifecycle: Draft → In Peer Review → Changes Requested → Approved → Plan Drafted → Plan Reviewed → Tasks Generated → In Development → In QA → Ready for Release → Released. Task states: Not Started, In Progress, In Review, Merged.
 
@@ -15,7 +15,7 @@ Backend and frontend are built for all 14 specs and the API tests pass. Swagger 
 | job-posting | Job Posting | In Review | P. Pal | 2026-12-07 | Built and tested; awaiting review |
 | job-application | Job Discovery and Application | In Review | P. Pal | 2026-12-07 | Built and tested; awaiting review |
 | manager-release-decision | Current Manager Decision and Reminder | In Review | P. Pal | 2026-12-07 | Built and tested; awaiting review |
-| applicant-review | Applicant Review by the Hiring Manager | In Review | P. Pal | 2026-12-10 | v1.1: hiring manager shortlists before HR interviews; built and tested |
+| applicant-review | Applicant Review by the Hiring Manager | In Review | P. Pal | 2026-12-07 | v1.1: hiring manager shortlists before HR interviews; built and tested |
 | interview-scheduling | Interview Scheduling and Selection | In Review | P. Pal | 2026-12-07 | Built and tested; awaiting review |
 | transfer-execution | Transfer on the Effective Date | In Review | P. Pal | 2026-12-07 | Built and tested; awaiting review |
 | notifications | Notifications | In Review | P. Pal | 2026-12-07 | Built and tested; awaiting review |
@@ -42,7 +42,7 @@ Backend and frontend are built for all 14 specs and the API tests pass. Swagger 
 - **Docs**: specs, plans, tasks, test cases, data-model, api-contracts, architecture and README updated to match the code.
 - **job-posting**: fixed the post-a-job form offering every department. Added job-posting.AC11 / UT11 (manager posts for own department, HR for served ones); `/me` returns `postableDepartments`.
 
-### 2026-12-10
+### 2026-12-07 (shortlisting)
 - **BRD v1.1**: the hiring manager shortlists released applicants for interview, or declines them with a reason (BR-007.6 to BR-007.9, BUS-RULE-019). HR interviews only the shortlisted. Progress view now has six stages.
 - **Specs**: applicant-review v1.1 (API03, AC8–AC13), interview-scheduling AC12, application-tracking, notifications, oversight-summary and data-access-control updated. Data-access matrix corrected: HR sees the manager's comment; the Super Administrator sees no individual application (BR-011.5).
 - **Code**: migration `003_shortlisting.sql`, `POST /applications/{id}/shortlist-decision`, statuses SHORTLISTED / NOT_SHORTLISTED, Shortlist buttons on the Applicants page. 150 API tests pass.

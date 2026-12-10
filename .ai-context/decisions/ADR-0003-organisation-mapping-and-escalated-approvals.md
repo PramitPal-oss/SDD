@@ -4,7 +4,7 @@
 
 Superseded — 2026-12-07. The escalated approval routes belonged to the transfer-request design, which the internal job mobility BRD replaces. The HR mapping idea lives on in `data-model.md` and `data-access-control`.
 
-Originally accepted — 2026-09-18
+Originally accepted — 2026-12-07
 
 Supersedes parts of two earlier Gate 1 decisions. See **Conflicts and Resolutions** below.
 

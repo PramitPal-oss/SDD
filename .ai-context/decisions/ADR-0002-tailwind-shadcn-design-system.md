@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-09-17
+Accepted — 2026-12-07
 
 ## Context
 
@@ -68,5 +68,5 @@ Adopt **Tailwind CSS v4** as the styling mechanism and **shadcn/ui** as the comp
 
 | Review | Outcome |
 |---|---|
-| Engineering | Accepted 2026-09-17 |
-| Architecture | Accepted 2026-09-17. Presentation-layer only: no application state moves into the component layer and no constitution §1 decision is displaced. |
+| Engineering | Accepted 2026-12-07 |
+| Architecture | Accepted 2026-12-07. Presentation-layer only: no application state moves into the component layer and no constitution §1 decision is displaced. |

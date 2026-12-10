@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-09-17
+Accepted — 2026-12-07
 
 ## Context
 
@@ -71,5 +71,5 @@ The project explicitly establishes a **portal session authentication mechanism o
 
 | Review | Outcome |
 |---|---|
-| Engineering | Accepted 2026-09-17 |
-| Security | Accepted 2026-09-17, conditional on the environment gate, the removal of the `x-dev-user` header, token hashing at rest, and the sign-in screen stating that no credential check is performed. |
+| Engineering | Accepted 2026-12-07 |
+| Security | Accepted 2026-12-07, conditional on the environment gate, the removal of the `x-dev-user` header, token hashing at rest, and the sign-in screen stating that no credential check is performed. |
