@@ -28,6 +28,8 @@ describe('oversight-summary', () => {
     expect(res.status).toBe(200);
     expect(res.body.postings.totals.published).toBe(2);
     expect(res.body.applications.total).toBe(2);
+    // E1 went all the way, E2 stopped at their manager: earlier steps still count E1.
+    expect(res.body.applications.reached).toEqual({ applied: 2, released: 1, shortlisted: 1, interviewed: 1, selected: 1, transferred: 1 });
     expect(res.body.rejections).toEqual({ byManager: 1, notShortlisted: 0, afterInterview: 0 });
     expect(res.body.timeToFill.filledPostings).toBe(1);
     expect(res.body.managerDecisions.decided).toBe(2);
@@ -72,7 +74,13 @@ describe('oversight-summary', () => {
     ]));
   });
 
-  it('UT07 validates the dates', async () => {
+  it('UT07 counts the active employees on the Bench right now', async () => {
+    const before = (await (await as('C1')).get('/api/v1/oversight/summary')).body.benchCount;
+    await mkEmployee({ code: 'B9', dept: 'DATALABS', hr: 'H1' });
+    expect((await (await as('C1')).get('/api/v1/oversight/summary')).body.benchCount).toBe(before + 1);
+  });
+
+  it('UT08 validates the dates', async () => {
     const c = await as('C1');
     expect((await c.get('/api/v1/oversight/summary?from=2027-02-01&to=2027-01-01')).status).toBe(400);
     expect((await c.get('/api/v1/oversight/summary?from=yesterday')).status).toBe(400);

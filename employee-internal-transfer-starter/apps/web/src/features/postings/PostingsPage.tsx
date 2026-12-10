@@ -4,6 +4,8 @@ import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { ConfirmButton } from '@/components/confirm-button';
 import { del, get, post, type Page, type Posting } from '@/lib/api';
 import { Empty, ErrorNote, Loading, PageTitle, StatusBadge, fmtDate } from '@/components/ui-bits';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -50,7 +52,7 @@ export function PostingsPage() {
                 <div className="bg-warning/15 flex flex-wrap items-center gap-2 rounded-md p-2 text-sm">
                   <span>The owner of this posting has left or moved. {hr ? 'Hand it to a new owner:' : 'HR will reassign it.'}</span>
                   {hr && (<>
-                    <input className="h-8 w-28 rounded-md border px-2" placeholder="Employee code" value={owner} onChange={(e) => setOwner(e.target.value)} />
+                    <Input className="h-8 w-32" placeholder="Employee code" value={owner} onChange={(e) => setOwner(e.target.value)} />
                     <Button size="sm" onClick={() => run.mutate({ id: p.id, what: 'reassign', owner })}>Reassign</Button>
                   </>)}
                 </div>
@@ -59,11 +61,13 @@ export function PostingsPage() {
                 {p.status === 'DRAFT' && (<>
                   <Button size="sm" asChild variant="outline"><Link to={`/postings/${p.id}/edit`}>Edit</Link></Button>
                   <Button size="sm" onClick={() => run.mutate({ id: p.id, what: 'publish' })}>Publish</Button>
-                  <Button size="sm" variant="ghost" onClick={() => run.mutate({ id: p.id, what: 'delete' })}>Delete</Button>
+                  <ConfirmButton variant="ghost" destructive onConfirm={() => run.mutate({ id: p.id, what: 'delete' })}
+                    title="Delete this draft?" description="The draft will be removed. This cannot be undone." confirmLabel="Delete">Delete</ConfirmButton>
                 </>)}
                 {p.status !== 'DRAFT' && <Button size="sm" variant="outline" asChild><Link to={`/postings/${p.id}/applicants`}>Applicants</Link></Button>}
                 {p.status === 'OPEN' && (
-                  <Button size="sm" variant="ghost" onClick={() => { if (confirm('Withdraw this posting? Every live application against it will end.')) run.mutate({ id: p.id, what: 'withdrawal' }); }}>Withdraw</Button>
+                  <ConfirmButton variant="ghost" destructive onConfirm={() => run.mutate({ id: p.id, what: 'withdrawal' })}
+                    title="Withdraw this posting?" description="Every live application against it will end, and each employee and their manager will be told." confirmLabel="Withdraw">Withdraw</ConfirmButton>
                 )}
               </div>
             </CardContent>

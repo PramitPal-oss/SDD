@@ -1,3 +1,4 @@
+import { humanDate } from '../applications/applications.queries.js';
 import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg, sent, serves, shortlist } from '../../../test/helpers.js';
 import { q } from '../../db/pool.js';
 import { processDueTransfers } from './transfers.service.js';
@@ -40,7 +41,7 @@ describe('transfer-execution', () => {
     expect(await processDueTransfers(daysFromNow(9))).toMatchObject({ processed: 0 });
     expect((await employee('E1')).dept).toBe('DATALABS');
     const view = await (await as('E1')).get(`/api/v1/applications/${app}`);
-    expect(view.body.statusLabel).toBe(`Selected — joining on ${daysFromNow(10)}`);
+    expect(view.body.statusLabel).toBe(`Selected — joining on ${humanDate(daysFromNow(10))}`);
   });
 
   it('UT03 takes the new HR from the department mapping, else from the HR Vice President', async () => {

@@ -26,12 +26,12 @@ Let a manager or HR post an internal opening for a department and location, with
 ### job-posting.API01 — POST /api/v1/job-postings
 _(creates a draft)_
 ```json
-{ "title": "string", "department": "string", "location": "string", "role": "string",
-  "openings": 1, "minExperienceYears": 3,
-  "mustHaveSkills": ["id"], "goodToHaveSkills": ["id"],
-  "description": "string", "closingDate": "2027-01-31", "hiringManagerId": "string" }
+{ "department": "string", "location": "string", "role": "string",
+  "openings": 1, "minExperienceYears": 3, "maxExperienceYears": 8,
+  "mustHaveSkills": ["Java"], "goodToHaveSkills": ["Docker"],
+  "description": "string", "closingDate": "2027-01-31", "hiringManagerCode": "E020" }
 ```
-Success 201: the posting with `status: "DRAFT"`.
+Success 201: the posting with `status: "DRAFT"`. A posting is named by its **role** (BR-004.2): there is no separate title field on the form, and the API sets `title` to the role's name (an optional `title` is still accepted). Skills are given by name or id from the master list. `hiringManagerCode` is needed only when HR posts for a department they do not manage.
 
 ### job-posting.API02 — GET /api/v1/job-postings?status=&mine=true&limit=&offset=
 Success 200: `{ items:[...], total }`
@@ -79,6 +79,8 @@ _(HR) { "ownerId": "string" } — 200_
 9. job-posting.AC9 — Given a draft with no must-have skill, then publishing is refused.
 10. job-posting.AC10 — Given a plain employee with no reports and not HR, then creating a posting is refused.
 11. job-posting.AC11 — Given a manager, then they may post only for their own department; given HR, only for the departments they serve. The form offers only those departments (`postableDepartments` from `GET /api/v1/me`), and a posting for any other department is refused with 403 `NOT_ALLOWED_TO_POST`.
+12. job-posting.AC12 — Given a posting without a title, then it is named after its role, and changing the role of a draft renames it.
+13. job-posting.AC13 — Given the posting form, then role, location and both skill lists are searchable dropdowns; a skill chosen as must-have cannot be chosen as good-to-have (and the reverse); each missing or invalid field is named before the form is sent; the API still refuses an overlap with 422 `SKILL_REPEATED`.
 
 ## Unit Test Cases (spec-derived)
 
@@ -95,6 +97,7 @@ _(HR) { "ownerId": "string" } — 200_
 | job-posting.UT09 | AC9 | No must-have | 400 |
 | job-posting.UT10 | AC10 | Plain employee | 403 |
 | job-posting.UT11 | AC11 | Manager posts for another department; `/me` lists allowed departments | 403 `NOT_ALLOWED_TO_POST`; manager gets own, HR gets served |
+| job-posting.UT12 | AC12 | Draft without title; change role | Title = role name |
 
 ## Explicitly Out of Scope
 - Budget or headcount approval, backfill rules, editing after publishing, salary, external candidates.

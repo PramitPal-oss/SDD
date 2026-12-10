@@ -1,7 +1,7 @@
 # Data Model — Internal Job Mobility Portal
 
 ## 1. Purpose
-The tables behind the specs, as built. The schema is plain SQL in `apps/api/migrations/001_schema.sql` (tables), `002_reference_data.sql` (departments, locations, roles, starter skills and the Super Administrator) and `003_shortlisting.sql` (the hiring manager's shortlist, BRD v1.1). All can be re-run safely.
+The tables behind the specs, as built. The schema is plain SQL in `apps/api/migrations/001_schema.sql` (tables), `002_reference_data.sql` (departments, locations, roles, starter skills and the Super Administrator) `003_shortlisting.sql` (the hiring manager's shortlist, BRD v1.1) and `004_more_skills.sql` (about 70 more skills: DevOps, cloud, data, back-end, front-end, testing and ways of working). All can be re-run safely.
 
 ## 2. Overview
 ```text

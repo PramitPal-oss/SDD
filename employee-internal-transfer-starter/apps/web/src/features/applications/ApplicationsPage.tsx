@@ -4,6 +4,7 @@ import { Bell, Check, Circle, X, Minus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { ConfirmButton } from '@/components/confirm-button';
 import { get, post, type Application, type Page, type Stage } from '@/lib/api';
 import { Empty, ErrorNote, Loading, MatchBadge, PageTitle, StatusBadge, fmtDate, fmtDateTime } from '@/components/ui-bits';
 import { useSession } from '@/features/auth/SessionProvider';
@@ -73,7 +74,8 @@ export function ApplicationsPage({ view }: { view: 'mine' | 'team' | 'assigned' 
                 ) : null}
                 <div className="flex gap-2">
                   {view === 'mine' && live && ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS'].includes(a.status) && (
-                    <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => { if (confirm('Withdraw this application?')) act.mutate({ id: a.applicationId, what: 'withdrawal' }); }}>Withdraw</Button>
+                    <ConfirmButton disabled={act.isPending} destructive onConfirm={() => act.mutate({ id: a.applicationId, what: 'withdrawal' })}
+                      title="Withdraw this application?" description="You can then apply for another role. Your manager and HR will see it was withdrawn." confirmLabel="Withdraw">Withdraw</ConfirmButton>
                   )}
                   {isHr && view === 'assigned' && a.status === 'APPLIED' && (
                     <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => act.mutate({ id: a.applicationId, what: 'reminders' }, { onSuccess: () => setNote(`Reminder sent to the manager for ${a.employee.name}.`) })}>

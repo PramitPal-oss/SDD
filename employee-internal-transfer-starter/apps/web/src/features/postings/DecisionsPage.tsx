@@ -2,12 +2,16 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Field } from '@/components/ui/field';
+import { format } from 'date-fns';
 import { Textarea } from '@/components/ui/textarea';
 import { get, patch, post, type Application, type Page } from '@/lib/api';
 import { Chips, Empty, ErrorNote, Loading, MatchBadge, PageTitle, StatusBadge, fmtDate } from '@/components/ui-bits';
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// Local date, never toISOString(): a UTC conversion can move the day.
+const todayStr = () => format(new Date(), 'yyyy-MM-dd');
 
 function PendingCard({ a }: { a: Application }) {
   const qc = useQueryClient();
@@ -33,15 +37,19 @@ function PendingCard({ a }: { a: Application }) {
       </div>
       {rejecting ? (
         <div className="space-y-2">
-          <Textarea placeholder="Why are you saying no? Only HR sees this, not the employee." maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+          <Field label="Reason for rejecting" htmlFor={`rj-${a.applicationId}`} hint="Only HR sees this, not the employee.">
+            <Textarea id={`rj-${a.applicationId}`} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} />
+          </Field>
           <div className="flex gap-2">
             <Button size="sm" variant="destructive" disabled={!comment.trim() || decide.isPending} onClick={() => decide.mutate()}>Confirm reject</Button>
             <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>Back</Button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-sm">Release date <Input type="date" className="inline-block w-auto" min={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Release date" hint="When they can leave their current work.">
+            <div className="w-56"><DatePicker value={date} onChange={setDate} minDate={todayStr()} aria-label="Release date" /></div>
+          </Field>
           <Button size="sm" disabled={decide.isPending} onClick={() => decide.mutate()}>Approve</Button>
           <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>Reject…</Button>
         </div>
@@ -63,9 +71,10 @@ function HistoryCard({ a }: { a: Application }) {
       </div>
       {a.releaseDate && <p className="text-sm">Release date: {fmtDate(a.releaseDate)}</p>}
       {a.status === 'MANAGER_APPROVED' && a.releaseDate && (
-        <div className="flex items-center gap-2 text-sm">
-          <span>Release earlier:</span>
-          <Input type="date" className="w-auto" max={a.releaseDate} min={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} />
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Bring the release date earlier">
+            <div className="w-56"><DatePicker value={date} onChange={setDate} minDate={todayStr()} maxDate={a.releaseDate} aria-label="New release date" /></div>
+          </Field>
           <Button size="sm" variant="outline" disabled={!date || earlier.isPending} onClick={() => earlier.mutate()}>Change</Button>
         </div>
       )}
@@ -80,10 +89,12 @@ export function DecisionsPage() {
   return (
     <>
       <PageTitle title="Approvals" hint="Your team members who applied for a role elsewhere. Their application waits for you.">
-        <div className="flex gap-1">
-          <Button size="sm" variant={scope === 'pending' ? 'default' : 'outline'} onClick={() => setScope('pending')}>Waiting for me</Button>
-          <Button size="sm" variant={scope === 'history' ? 'default' : 'outline'} onClick={() => setScope('history')}>Past decisions</Button>
-        </div>
+        <Tabs value={scope} onValueChange={(v) => setScope(v as 'pending' | 'history')}>
+          <TabsList>
+            <TabsTrigger value="pending">Waiting for me</TabsTrigger>
+            <TabsTrigger value="history">Past decisions</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </PageTitle>
       {list.isPending && <Loading />}
       <ErrorNote error={list.error} />

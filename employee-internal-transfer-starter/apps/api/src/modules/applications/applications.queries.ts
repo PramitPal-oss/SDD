@@ -31,6 +31,14 @@ const SELECT = `
 export const findApplicationRows = (where: string, params: unknown[], tail = ''): Promise<Row[]> => q(`${SELECT} WHERE ${where} ${tail}`, params);
 export const findApplication = async (publicId: string): Promise<Row | undefined> => (await findApplicationRows('a.public_id = $1', [publicId]))[0];
 
+/** "12 Dec 2026" from "2026-12-12". */
+export const humanDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m! - 1]} ${y}`;
+};
+export const statusLabelOf = (a: Row): string =>
+  a.status === 'SELECTED' && a.effective_date ? `Selected — joining on ${humanDate(String(a.effective_date))}` : STATUS_LABEL[a.status]!;
+
 /** How the signed-in person is connected to an application (BRD-012). */
 export interface Relations { employee: boolean; currentManager: boolean; hiringManager: boolean; hr: boolean }
 
@@ -63,7 +71,7 @@ export const STATUS_LABEL: Record<string, string> = {
 };
 
 export function shapeApplication(a: Row, rel: Relations) {
-  const label = a.status === 'SELECTED' && a.effective_date ? `Selected — joining on ${a.effective_date}` : STATUS_LABEL[a.status];
+  const label = statusLabelOf(a);
   return {
     applicationId: a.public_id,
     status: a.status,

@@ -27,8 +27,14 @@ Success 200:
 { "items":[{ "applicationId":"APP-000001", "employee":{ "name":"string", "department":"string", "location":"string", "benched":false },
   "tag":null, "experienceYears":6, "skills":["Java"], "matchPercent":82, "experienceMet":true, "relocation":false,
   "matchedSkills":[], "missingSkills":[], "releaseDate":"2027-02-15", "status":"MANAGER_APPROVED", "statusLabel":"…", "appliedAt":"…", "shortlistReason":null }],
-  "total": 12, "counts": { "waitingForCurrentManager": 4, "released": 12, "awaitingShortlist": 5, "shortlisted": 3, "notShortlisted": 2, "inInterviews": 1, "selected": 1 } }
+  "total": 12, "counts": { "waitingForCurrentManager": 4, "released": 12,
+    "awaitingShortlist": 5, "notShortlisted": 2, "closedBeforeShortlist": 0,
+    "shortlisted": 5, "inInterviews": 1, "notSelected": 2, "selected": 1, "closedAfterShortlist": 1 } }
 ```
+The counts add up in two lines:
+- `released` = `awaitingShortlist` + `notShortlisted` + `shortlisted` + `closedBeforeShortlist`.
+- `shortlisted` counts everyone the hiring manager ever shortlisted, wherever they are now. It = `inInterviews` (shortlisted or in interviews) + `notSelected` (not selected after interview) + `selected` (selected or transferred) + `closedAfterShortlist`.
+- "Closed" means the application ended for a reason outside this pipeline: position filled, posting closed or withdrawn, or the employee left.
 `tag` is `"Bench"` for an employee with no manager.
 Applicants waiting for their manager are counted, not listed.
 
@@ -65,6 +71,7 @@ Success 200: the updated application. The reason is returned only to the hiring 
 11. applicant-review.AC11 — Given anyone other than the posting's hiring manager (including the current manager and HR), then the decision is refused.
 12. applicant-review.AC12 — Given an applicant still with their current manager, then the hiring manager cannot see it (404); given one already decided, then a second decision is refused with 409 `NOT_AWAITING_SHORTLIST`.
 13. applicant-review.AC13 — Given a declined applicant, then they cannot apply to that posting again and it leaves their list.
+14. applicant-review.AC14 — Given applicants who were shortlisted and then interviewed, selected or closed, then they still count as shortlisted, and the outcome counts add up to the shortlisted count.
 
 ## Unit Test Cases (spec-derived)
 
@@ -83,6 +90,7 @@ Success 200: the updated application. The reason is returned only to the hiring 
 | applicant-review.UT11 | AC11 | HR or current manager tries to decide | 403 or 404 |
 | applicant-review.UT12 | AC12 | Decide on APPLIED, or twice | 404, then 409 NOT_AWAITING_SHORTLIST |
 | applicant-review.UT13 | AC13 | Re-apply after decline | 409 PREVIOUSLY_REJECTED |
+| applicant-review.UT14 | AC14 | 4 released: 1 declined, 3 shortlisted → 1 not selected, 1 selected (fills the post), 1 closed | shortlisted 3 = 0 + 1 + 1 + 1 |
 
 ## Explicitly Out of Scope
 - Undoing a shortlist decision; exporting; comparing candidates side by side; reminders to the hiring manager.

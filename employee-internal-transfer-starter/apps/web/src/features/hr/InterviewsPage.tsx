@@ -3,33 +3,51 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DateTimePicker } from '@/components/ui/date-time-picker';
+import { ConfirmButton } from '@/components/confirm-button';
+import { Field } from '@/components/ui/field';
+import { format } from 'date-fns';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { get, patch, post, type Application, type Page } from '@/lib/api';
 import { Empty, ErrorNote, Loading, MatchBadge, PageTitle, StatusBadge, fmtDate, fmtDateTime } from '@/components/ui-bits';
 
-const sel = 'border-input bg-background h-9 rounded-md border px-2 text-sm';
 
 function Schedule({ a }: { a: Application }) {
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: '', scheduledAt: '', mode: 'ONLINE', venueOrLink: '', interviewers: '' });
+  const [f, setF] = useState({ name: '', date: '', time: '10:00', mode: 'ONLINE', venueOrLink: '', interviewers: '' });
   const add = useMutation({
     mutationFn: () => post<{ warnings?: { message: string }[] }>(`/applications/${a.applicationId}/interview-rounds`, {
-      name: f.name, scheduledAt: new Date(f.scheduledAt).toISOString(), mode: f.mode, venueOrLink: f.venueOrLink || undefined,
+      name: f.name, scheduledAt: new Date(`${f.date}T${f.time}:00`).toISOString(), mode: f.mode, venueOrLink: f.venueOrLink || undefined,
       interviewers: f.interviewers.split(',').map((s) => s.trim()).filter(Boolean)
     }),
-    onSuccess: () => { setF({ ...f, name: '', scheduledAt: '' }); void qc.invalidateQueries(); }
+    onSuccess: () => { setF({ ...f, name: '', date: '' }); void qc.invalidateQueries(); }
   });
   return (
-    <div className="space-y-2 rounded-md border p-3">
+    <div className="space-y-4 rounded-md border p-4">
       <p className="text-sm font-medium">Schedule the next round</p>
-      <div className="flex flex-wrap gap-2">
-        <Input className="w-36" placeholder="Round name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <Input className="w-auto" type="datetime-local" value={f.scheduledAt} onChange={(e) => setF({ ...f, scheduledAt: e.target.value })} />
-        <select className={sel} value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value })}><option value="ONLINE">Online</option><option value="IN_PERSON">In person</option></select>
-        <Input className="w-40" placeholder="Link or room" value={f.venueOrLink} onChange={(e) => setF({ ...f, venueOrLink: e.target.value })} />
-        <Input className="w-48" placeholder="Interviewers (comma separated)" value={f.interviewers} onChange={(e) => setF({ ...f, interviewers: e.target.value })} />
-        <Button size="sm" disabled={!f.name || !f.scheduledAt || !f.interviewers || add.isPending} onClick={() => add.mutate()}>Schedule</Button>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Round name" htmlFor={`rn-${a.applicationId}`}>
+          <Input id={`rn-${a.applicationId}`} placeholder="e.g. Technical" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </Field>
+        <Field label="Date and time">
+          <DateTimePicker date={f.date} time={f.time} minDate={format(new Date(), 'yyyy-MM-dd')} aria-label="Interview date"
+            onDateChange={(date) => setF((c) => ({ ...c, date }))} onTimeChange={(time) => setF((c) => ({ ...c, time }))} />
+        </Field>
+        <Field label="Mode" htmlFor={`md-${a.applicationId}`}>
+          <Select value={f.mode} onValueChange={(mode) => setF((c) => ({ ...c, mode }))}>
+            <SelectTrigger id={`md-${a.applicationId}`} className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="ONLINE">Online</SelectItem><SelectItem value="IN_PERSON">In person</SelectItem></SelectContent>
+          </Select>
+        </Field>
+        <Field label={f.mode === 'ONLINE' ? 'Meeting link' : 'Room or place'} htmlFor={`vn-${a.applicationId}`}>
+          <Input id={`vn-${a.applicationId}`} value={f.venueOrLink} onChange={(e) => setF({ ...f, venueOrLink: e.target.value })} />
+        </Field>
+        <Field label="Interviewers" htmlFor={`iv-${a.applicationId}`} hint="Separate names with commas." className="sm:col-span-2">
+          <Input id={`iv-${a.applicationId}`} placeholder="e.g. Ravi Kumar, Sana Ali" value={f.interviewers} onChange={(e) => setF({ ...f, interviewers: e.target.value })} />
+        </Field>
       </div>
+      <Button size="sm" disabled={!f.name || !/^\d{4}-\d{2}-\d{2}$/.test(f.date) || !f.interviewers || add.isPending} onClick={() => add.mutate()}>Schedule</Button>
       {add.data?.warnings?.map((w, i) => <Alert key={i}><AlertDescription>{w.message}</AlertDescription></Alert>)}
       <ErrorNote error={add.error} />
     </div>
@@ -79,7 +97,12 @@ function Card1({ a }: { a: Application }) {
         </ul>
       )}
       {open && <Schedule a={a} />}
-      {a.status === 'IN_INTERVIEWS' && <Button disabled={!canSelect || select.isPending} onClick={() => { if (confirm(`Select ${a.employee.name}? This is final.`)) select.mutate(); }}>Select {a.employee.name}</Button>}
+      {a.status === 'IN_INTERVIEWS' && (
+        <ConfirmButton variant="default" size="default" disabled={!canSelect || select.isPending} onConfirm={() => select.mutate()}
+          title={`Select ${a.employee.name}?`} description="Selection is final. The employee will move on the later of their release date and today." confirmLabel="Select">
+          Select {a.employee.name}
+        </ConfirmButton>
+      )}
       <ErrorNote error={result.error ?? cancel.error ?? select.error} />
     </CardContent></Card>
   );

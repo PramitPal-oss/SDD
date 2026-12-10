@@ -81,6 +81,12 @@ npm run migrate -w apps/api
 npm run dev
 ```
 
+| What | Where |
+|---|---|
+| Portal | http://localhost:5173 |
+| API docs (Swagger) | http://localhost:4000/api/docs (raw: `/api/docs.json`) |
+| Emails caught by Mailpit | http://localhost:8025 |
+
 ## Useful commands
 
 | Command | What it does |

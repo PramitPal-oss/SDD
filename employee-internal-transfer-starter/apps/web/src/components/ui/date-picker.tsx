@@ -15,6 +15,8 @@ interface Props {
   disabled?: boolean;
   /** Earliest selectable day, also ISO. Earlier days are not clickable in the calendar. */
   minDate?: string;
+  /** Latest selectable day, also ISO. */
+  maxDate?: string;
   'aria-label'?: string;
 }
 
@@ -46,12 +48,18 @@ export function DatePicker({
   placeholder = 'yyyy-mm-dd',
   disabled,
   minDate,
+  maxDate,
   ...rest
 }: Props) {
   const [open, setOpen] = React.useState(false);
 
   const selected = parseIsoDate(value);
   const minimum = minDate ? parseIsoDate(minDate) : undefined;
+  const maximum = maxDate ? parseIsoDate(maxDate) : undefined;
+  const disabledDays = [
+    ...(minimum ? [{ before: startOfDay(minimum) }] : []),
+    ...(maximum ? [{ after: startOfDay(maximum) }] : [])
+  ];
 
   return (
     <div className="flex items-center gap-2">
@@ -88,7 +96,7 @@ export function DatePicker({
             autoFocus
             selected={selected}
             defaultMonth={selected}
-            disabled={minimum ? { before: startOfDay(minimum) } : undefined}
+            disabled={disabledDays.length ? disabledDays : undefined}
             onSelect={(date) => {
               // Local-date formatting, never toISOString(): a UTC conversion can move the day.
               onChange(date ? format(date, 'yyyy-MM-dd') : '');

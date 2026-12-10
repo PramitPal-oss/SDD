@@ -26,12 +26,18 @@ Success 200:
 { "period":{"from":"...","to":"..."},
   "postings":{ "totals":{ "published":10, "open":8, "closed":1, "withdrawn":1 },
                "byDepartment":[{ "department":"Data Labs", "published":3, "open":2, "closed":1, "withdrawn":0 }] },
-  "applications":{ "total":41, "byStatus":{ "APPLIED":6, "TRANSFERRED":4 } },
+  "applications":{ "total":41, "byStatus":{ "APPLIED":6, "TRANSFERRED":4 },
+                   "reached":{ "applied":41, "released":30, "shortlisted":18, "interviewed":15, "selected":6, "transferred":4 } },
   "managerDecisions":{ "decided":20, "averageDaysToDecide":2.5, "waitedMoreThanFiveDays":3, "stillWaitingMoreThanFiveDays":1 },
   "timeToFill":{ "filledPostings":4, "averageDaysToFill":12.0 },
   "movement":[{ "department":"Data Labs", "movedIn":2, "movedOut":1, "net":1 }],
+  "benchCount":7,
   "rejections":{ "byManager":5, "notShortlisted":3, "afterInterview":2 } }
 ```
+What each figure covers:
+- **In the period:** postings published, closed and withdrawn; applications made (`applications`); manager decisions; filled postings; movement; rejections (by the date the application ended).
+- **Right now:** open postings, `stillWaitingMoreThanFiveDays`, `benchCount`.
+- `applications.byStatus` is where the period's applications are now. `applications.reached` is how far they got: each step counts everyone who reached it, even if they later moved on or stopped, so shortlisted people who were then selected still count as shortlisted.
 
 **Exceptions:**
 
@@ -48,19 +54,22 @@ Success 200:
 4. oversight-summary.AC4 — Given a manager or HR, then 403 is returned.
 5. oversight-summary.AC5 — Given a period with no activity, then zeros are returned.
 6. oversight-summary.AC6 — Given a transfer, then it counts as in for the new department and out for the old one.
-7. oversight-summary.AC7 — Given the Bench, then it is counted in `benchCount`.
+7. oversight-summary.AC7 — Given the Bench, then active employees with no manager are counted in `benchCount`.
+8. oversight-summary.AC8 — Given bad dates, then 400 is returned.
+9. oversight-summary.AC9 — Given an application that went all the way to transfer, then it counts at every step of `reached`.
 
 ## Unit Test Cases (spec-derived)
 
 | Test ID | Maps to AC | Scenario | Expected |
 |---|---|---|---|
-| oversight-summary.UT01 | AC1 | Sample data | Correct totals |
+| oversight-summary.UT01 | AC1, AC9 | One transfer, one manager reject | Correct totals; reached: 2 applied, 1 at every later step |
 | oversight-summary.UT02 | AC2 | No dates | 90 days |
 | oversight-summary.UT03 | AC3 | Response scan | No names or IDs |
 | oversight-summary.UT04 | AC4 | HR caller | 403 |
 | oversight-summary.UT05 | AC5 | Empty period | Zeros |
 | oversight-summary.UT06 | AC6 | One transfer | In and out |
-| oversight-summary.UT07 | AC7 | Bench employees | Counted |
+| oversight-summary.UT07 | AC7 | One more Bench employee | benchCount + 1 |
+| oversight-summary.UT08 | AC8 | `from` after `to`, or not a date | 400 |
 
 ## Explicitly Out of Scope
 - Individual drill-down, exports, charts, trends.

@@ -73,7 +73,7 @@ const schemas: Record<string, Json> = {
   }),
   ApplicationStatus: str({ enum: ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS', 'SELECTED', 'TRANSFERRED', 'MANAGER_REJECTED', 'NOT_SHORTLISTED', 'INTERVIEW_REJECTED', 'WITHDRAWN', 'POSITION_FILLED', 'POSTING_CLOSED', 'POSTING_WITHDRAWN', 'EMPLOYEE_LEFT'] }),
   Application: obj({
-    applicationId: str({ example: 'APP-000001' }), status: ref('ApplicationStatus'), statusLabel: str({ example: 'Selected — joining on 2027-02-15' }),
+    applicationId: str({ example: 'APP-000001' }), status: ref('ApplicationStatus'), statusLabel: str({ example: 'Selected — joining on 15 Feb 2027' }),
     posting: obj({ id: str(), title: str(), department: str(), location: str(), role: str() }),
     employee: obj({ employeeCode: str(), name: str(), department: str(), location: str(), benched: bool() }),
     matchPercent: int(), experienceMet: bool(), relocation: bool(), matchedSkills: arrayOf(ref('SkillRef')), missingSkills: arrayOf(ref('SkillRef')),
@@ -99,11 +99,11 @@ const schemas: Record<string, Json> = {
   Summary: obj({
     period: obj({ from: date(), to: date() }),
     postings: obj({ totals: obj({ published: int(), open: int(), closed: int(), withdrawn: int() }), byDepartment: arrayOf(obj({ department: str(), published: int(), open: int(), closed: int(), withdrawn: int() })) }),
-    applications: obj({ total: int(), byStatus: { type: 'object', additionalProperties: int() } }),
+    applications: obj({ total: int(), byStatus: { type: 'object', additionalProperties: int() }, reached: obj({ applied: int(), released: int(), shortlisted: int(), interviewed: int(), selected: int(), transferred: int() }) }),
     managerDecisions: obj({ decided: int(), averageDaysToDecide: { type: 'number', nullable: true }, waitedMoreThanFiveDays: int(), stillWaitingMoreThanFiveDays: int() }),
     timeToFill: obj({ filledPostings: int(), averageDaysToFill: { type: 'number', nullable: true } }),
     movement: arrayOf(obj({ department: str(), movedIn: int(), movedOut: int(), net: int() })),
-    rejections: obj({ byManager: int(), notShortlisted: int(), afterInterview: int() })
+    benchCount: int(), rejections: obj({ byManager: int(), notShortlisted: int(), afterInterview: int() })
   })
 };
 
@@ -153,7 +153,7 @@ const paths: Record<string, Record<string, Json>> = {
   '/api/v1/job-postings/{id}/reassignment': { post: op({ tag: 'Job postings', summary: 'HR hands a posting to a new owner', description: 'For a posting whose owner left or moved (`needsReassignment`).', params: [postingId],
     request: body(obj({ ownerCode: str({ example: 'M3' }) }, ['ownerCode'])), responses: { '200': R.ok(ref('Posting')), '404': e404, '409': R.err('POSTING_NOT_ACTIVE'), '422': R.err('INVALID_OWNER') } }) },
   '/api/v1/job-postings/{id}/applicants': { get: op({ tag: 'Applicants', summary: 'Released applicants, ranked by match (hiring manager only)', description: 'Applicants still waiting for their own manager are counted, never listed.',
-    params: [postingId, ...paging], responses: { '200': R.ok(obj({ items: arrayOf(ref('Applicant')), total: int(), counts: obj({ waitingForCurrentManager: int(), released: int(), awaitingShortlist: int(), shortlisted: int(), notShortlisted: int(), inInterviews: int(), selected: int() }) })), '404': e404 } }) },
+    params: [postingId, ...paging], responses: { '200': R.ok(obj({ items: arrayOf(ref('Applicant')), total: int(), counts: obj({ waitingForCurrentManager: int(), released: int(), awaitingShortlist: int(), notShortlisted: int(), closedBeforeShortlist: int(), shortlisted: int(), inInterviews: int(), notSelected: int(), selected: int(), closedAfterShortlist: int() }) })), '404': e404 } }) },
   '/api/v1/job-postings/{id}/applicants/{applicationId}': { get: op({ tag: 'Applicants', summary: 'One released applicant', params: [postingId, idParam('applicationId', 'APP-000001', 'Application number')],
     responses: { '200': R.ok(ref('Applicant')), '404': e404 } }) },
 

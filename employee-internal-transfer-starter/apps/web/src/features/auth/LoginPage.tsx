@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Briefcase } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
@@ -47,10 +48,10 @@ export function LoginPage() {
             <ul className="max-h-80 divide-y overflow-auto rounded-md border">
               {accounts?.map((a) => (
                 <li key={a.userId}>
-                  <button disabled={signingIn} onClick={() => void choose(a)} className="hover:bg-accent flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm">
+                  <Button variant="ghost" disabled={signingIn} onClick={() => void choose(a)} className="h-auto w-full justify-between rounded-none px-3 py-2 font-normal">
                     <span><span className="font-medium">{a.displayName}</span> <span className="text-muted-foreground">· {a.employeeCode} · {a.department}</span></span>
                     <span className="flex gap-1">{a.roles.map((r) => <Badge key={r} variant="secondary">{r.replace('_', ' ')}</Badge>)}</span>
-                  </button>
+                  </Button>
                 </li>
               ))}
               {accounts?.length === 0 && <li className="text-muted-foreground p-3 text-sm">Nobody matches. If this is a fresh system, the Super Administrator (E900) must import employees first.</li>}

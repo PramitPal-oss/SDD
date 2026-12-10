@@ -4,8 +4,8 @@ import { Download, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { apiClient } from '@/lib/apiClient';
 import { get, patch, post, type Page } from '@/lib/api';
 import { ErrorNote, PageTitle } from '@/components/ui-bits';
@@ -22,13 +22,14 @@ function Skills() {
     <Card>
       <CardHeader><CardTitle>Skills list</CardTitle><CardDescription>The only skills people can put on a profile or a posting. Retiring hides a skill from new use.</CardDescription></CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex gap-2"><Input placeholder="New skill name" value={name} onChange={(e) => setName(e.target.value)} className="max-w-xs" />
-          <Button disabled={!name.trim() || add.isPending} onClick={() => add.mutate()}>Add</Button></div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="New skill" htmlFor="new-skill"><Input id="new-skill" placeholder="e.g. Kubernetes" value={name} onChange={(e) => setName(e.target.value)} className="w-72" /></Field>
+          <Button disabled={!name.trim() || add.isPending} onClick={() => add.mutate()}>Add</Button>
+        </div>
         <div className="flex flex-wrap gap-2">
           {list.data?.items.map((s) => (
-            <button key={s.id} onClick={() => toggle.mutate(s)} title={s.retired ? 'Click to bring back' : 'Click to retire'}>
-              <Badge variant={s.retired ? 'secondary' : 'outline'} className={`cursor-pointer px-3 py-1 ${s.retired ? 'line-through' : ''}`}>{s.name}</Badge>
-            </button>
+            <Button key={s.id} size="sm" variant={s.retired ? 'secondary' : 'outline'} className={s.retired ? 'line-through' : ''}
+              onClick={() => toggle.mutate(s)} title={s.retired ? 'Click to bring back' : 'Click to retire'}>{s.name}</Button>
           ))}
         </div>
         <ErrorNote error={add.error ?? toggle.error} />
@@ -57,9 +58,9 @@ function Import() {
     <Card>
       <CardHeader><CardTitle>Import employees</CardTitle><CardDescription>Upload the Excel file. It is all or nothing: if any row has a problem, nothing is imported and each problem is listed. Anyone missing from the file becomes inactive.</CardDescription></CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => void template()}><Download className="size-4" /> Download template</Button>
-          <input ref={file} type="file" accept=".xlsx" aria-label="Employee workbook" className="text-sm" />
+        <Button variant="outline" onClick={() => void template()}><Download className="size-4" /> Download template</Button>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="Employee workbook (.xlsx)" htmlFor="workbook"><Input id="workbook" ref={file} type="file" accept=".xlsx" className="w-80" /></Field>
           <Button disabled={run.isPending} onClick={() => file.current?.files?.[0] && run.mutate()}><Upload className="size-4" /> Import</Button>
         </div>
         {run.isSuccess && <Alert variant="success"><AlertDescription>Imported {run.data.imported} employees ({run.data.created} new, {run.data.updated} updated, {run.data.madeInactive} made inactive, {run.data.benchCount} on the Bench).</AlertDescription></Alert>}

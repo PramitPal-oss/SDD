@@ -25,6 +25,7 @@ Tests are written and pass (backend: `apps/api/src/*.test.ts`, run with `npm tes
 | applicant-review.UT11 | Unit | AC11 | HR or current manager tries to decide | 403 or 404 | Automated |
 | applicant-review.UT12 | Unit | AC12 | Decide on APPLIED, or twice | 404, then 409 NOT_AWAITING_SHORTLIST | Automated |
 | applicant-review.UT13 | Unit | AC13 | Re-apply after decline | 409 PREVIOUSLY_REJECTED | Automated |
+| applicant-review.UT14 | Unit | AC14 | 4 released: 1 declined, 3 shortlisted → 1 not selected, 1 selected (fills the post), 1 closed | shortlisted 3 = 0 + 1 + 1 + 1 | Automated |
 
 ## Negative and edge cases beyond the spec table
 - Request without a session returns 401 where the endpoint needs one.

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Field } from '@/components/ui/field';
 import { get, post, type Ref } from '@/lib/api';
 import { Chips, Empty, ErrorNote, Loading, MatchBadge, PageTitle, StatusBadge, fmtDate } from '@/components/ui-bits';
 
@@ -13,7 +14,33 @@ interface Applicant {
   experienceYears: number; skills: string[]; matchPercent: number; experienceMet: boolean; relocation: boolean;
   matchedSkills: Ref[]; missingSkills: Ref[]; releaseDate: string | null; status: string; statusLabel: string; shortlistReason: string | null;
 }
-interface Counts { waitingForCurrentManager: number; released: number; awaitingShortlist: number; shortlisted: number; notShortlisted: number; inInterviews: number; selected: number }
+interface Counts {
+  waitingForCurrentManager: number; released: number;
+  awaitingShortlist: number; notShortlisted: number; closedBeforeShortlist: number;
+  shortlisted: number; inInterviews: number; notSelected: number; selected: number; closedAfterShortlist: number;
+}
+
+/** Two lines that add up: released = to decide + not shortlisted + shortlisted (+ closed); shortlisted = its outcomes. */
+function CountLine({ c }: { c: Counts }) {
+  const part = (label: string, n: number) => <span key={label}>{label}: <b>{n}</b></span>;
+  const join = (parts: React.ReactNode[]) => parts.flatMap((p, i) => (i ? [' · ', p] : [p]));
+  return (
+    <div className="text-muted-foreground mb-4 space-y-1 text-sm">
+      <p>{join([
+        part('Still with their manager', c.waitingForCurrentManager),
+        part('Released to you', c.released)
+      ])}</p>
+      <p>Of the {c.released} released: {join([
+        part('To decide', c.awaitingShortlist), part('Not shortlisted', c.notShortlisted), part('Shortlisted', c.shortlisted),
+        ...(c.closedBeforeShortlist ? [part('Closed before a decision', c.closedBeforeShortlist)] : [])
+      ])}</p>
+      <p>Of the {c.shortlisted} shortlisted: {join([
+        part('In interviews', c.inInterviews), part('Not selected after interview', c.notSelected), part('Selected', c.selected),
+        ...(c.closedAfterShortlist ? [part('Closed (position filled or posting ended)', c.closedAfterShortlist)] : [])
+      ])}</p>
+    </div>
+  );
+}
 
 /** The hiring manager shortlists a released applicant for interview, or declines them with a reason (BR-007.6). */
 function Decide({ a }: { a: Applicant }) {
@@ -27,7 +54,9 @@ function Decide({ a }: { a: Applicant }) {
   return (
     <div className="space-y-2">
       {declining ? (<>
-        <Textarea placeholder="Why are you not shortlisting this person? HR sees this; the employee does not." maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Field label="Reason for not shortlisting" htmlFor={`ns-${a.applicationId}`} hint="HR sees this; the employee does not.">
+          <Textarea id={`ns-${a.applicationId}`} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
         <div className="flex gap-2">
           <Button size="sm" variant="destructive" disabled={!reason.trim() || decide.isPending} onClick={() => decide.mutate()}>Confirm: not shortlisted</Button>
           <Button size="sm" variant="ghost" onClick={() => setDeclining(false)}>Back</Button>
@@ -54,11 +83,7 @@ export function ApplicantsPage() {
       </PageTitle>
       {list.isPending && <Loading />}
       <ErrorNote error={list.error} />
-      {c && (
-        <p className="text-muted-foreground mb-4 text-sm">
-          With their manager: <b>{c.waitingForCurrentManager}</b> · To decide: <b>{c.awaitingShortlist}</b> · Shortlisted: <b>{c.shortlisted}</b> · Not shortlisted: <b>{c.notShortlisted}</b> · In interviews: <b>{c.inInterviews}</b> · Selected: <b>{c.selected}</b>
-        </p>
-      )}
+      {c && <CountLine c={c} />}
       <div className="space-y-3">
         {list.data?.items.length === 0 && <Empty>No released applicants yet.</Empty>}
         {list.data?.items.map((a) => (

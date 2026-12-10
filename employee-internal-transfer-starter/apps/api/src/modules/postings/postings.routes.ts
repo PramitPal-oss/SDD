@@ -15,7 +15,8 @@ export const postingsRouter = Router();
 
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-01-31.');
 export const postingInput = z.object({
-  title: z.string().trim().min(1, 'Title is required.').max(150),
+  // The posting is named by its role (BR-004.2). A title is accepted for older clients; it defaults to the role's name.
+  title: z.string().trim().max(150).optional(),
   department: z.string().min(1, 'Department is required.'),
   location: z.string().min(1, 'Location is required.'),
   role: z.string().min(1, 'Role is required.'),
@@ -96,7 +97,7 @@ postingsRouter.post('/', async (req, res) => {
       `INSERT INTO job_postings (title, poster_id, hiring_manager_id, department_id, location_id, job_role_id, openings,
                                  min_experience_years, max_experience_years, description, closing_date)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id, public_id`,
-      [input.title, actor.id, hiringManagerId, dept.id, loc.id, role.id, input.openings, input.minExperienceYears,
+      [input.title || role.name, actor.id, hiringManagerId, dept.id, loc.id, role.id, input.openings, input.minExperienceYears,
        input.maxExperienceYears ?? null, input.description, input.closingDate]
     );
     await writeSkills(tx, rows[0]!.id, must, good);
@@ -155,7 +156,7 @@ postingsRouter.patch('/:id', async (req, res) => {
               max_experience_years = CASE WHEN $8::boolean THEN $9 ELSE max_experience_years END,
               description = COALESCE($10, description), closing_date = COALESCE($11, closing_date), hiring_manager_id = $12
         WHERE id = $1`,
-      [posting.id, input.title ?? null, departmentId, loc?.id ?? null, role?.id ?? null, input.openings ?? null, input.minExperienceYears ?? null,
+      [posting.id, input.title || role?.name || null, departmentId, loc?.id ?? null, role?.id ?? null, input.openings ?? null, input.minExperienceYears ?? null,
        input.maxExperienceYears !== undefined, input.maxExperienceYears ?? null, input.description ?? null, input.closingDate ?? null, hiringManagerId]
     );
     if (sets) await writeSkills(tx, posting.id, sets.must, sets.good);

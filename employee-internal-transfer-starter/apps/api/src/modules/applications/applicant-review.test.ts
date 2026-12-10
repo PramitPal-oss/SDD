@@ -1,4 +1,4 @@
-import { as, closeDb, openPosting, resetDb, seedOrg, daysFromNow, mkEmployee, sent } from '../../../test/helpers.js';
+import { as, closeDb, openPosting, resetDb, seedOrg, daysFromNow, mkEmployee, sent, shortlist } from '../../../test/helpers.js';
 import { q } from '../../db/pool.js';
 
 beforeEach(async () => { await resetDb(); await seedOrg(); });
@@ -139,6 +139,26 @@ describe('applicant-review', () => {
     const again = await (await as('E1')).post(`/api/v1/job-openings/${posting}/applications`).send();
     expect(again.status).toBe(409);
     expect(again.body.code).toBe('PREVIOUSLY_REJECTED');
+  });
+
+  it('UT14 counts everyone ever shortlisted, split into in interviews, not selected and selected', async () => {
+    await mkEmployee({ code: 'E5', dept: 'DATALABS', manager: 'M1', hr: 'H1', skills: ['Java'] });
+    await mkEmployee({ code: 'E6', dept: 'DATALABS', manager: 'M1', hr: 'H1', skills: ['Java'] });
+    const { posting, apply } = await setup();
+    const [a1, a2, a3, a4] = [await apply('E1'), await apply('E4'), await apply('E5'), await apply('E6')];
+    for (const a of [a1, a2, a3, a4]) await release(a);
+    for (const a of [a1, a2, a3]) await shortlist(a);
+    await decide('M2', a4, { decision: 'NOT_SHORTLISTED', reason: 'Not this time' });
+    const hr = await as('H1');
+    const at = `${daysFromNow(3)}T10:00:00Z`;
+    const round = async (a: string) => (await hr.post(`/api/v1/applications/${a}/interview-rounds`).send({ name: 'Technical', scheduledAt: at, mode: 'ONLINE', venueOrLink: 'https://meet.example/x', interviewers: ['Ravi'] })).body.id as string;
+    await hr.post(`/api/v1/applications/${a1}/interview-rounds/${await round(a1)}/result`).send({ result: 'FAILED', feedback: 'ok' });
+    await hr.post(`/api/v1/applications/${a2}/interview-rounds/${await round(a2)}/result`).send({ result: 'PASSED', feedback: 'ok' });
+    expect((await hr.post(`/api/v1/applications/${a2}/selection`).send()).status).toBe(200);
+    const counts = async () => (await (await as('M2')).get(`/api/v1/job-postings/${posting}/applicants`)).body.counts;
+    // One opening: selecting a2 fills the post, so a3 (shortlisted, not yet interviewed) is closed as position filled.
+    expect(await counts()).toEqual({ waitingForCurrentManager: 0, released: 4, awaitingShortlist: 0, notShortlisted: 1, closedBeforeShortlist: 0,
+      shortlisted: 3, inInterviews: 0, notSelected: 1, selected: 1, closedAfterShortlist: 1 });
   });
 
   it('puts a Bench applicant straight on the hiring manager’s shortlist', async () => {

@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { q } from '../../db/pool.js';
+import { q, type Row } from '../../db/pool.js';
 import { notFound } from '../../lib/errors.js';
 import { paging } from '../../lib/paging.js';
 import { actorOf } from '../../middleware/auth.js';
 import { closeExpiredPostings } from '../postings/postings.lifecycle.js';
-import { findApplication, findApplicationRows, STATUS_LABEL } from './applications.queries.js';
+import { findApplication, findApplicationRows, statusLabelOf } from './applications.queries.js';
 
 export const applicantsRouter = Router();
 
@@ -16,7 +16,7 @@ const shape = (a: Record<string, any>) => ({
   skills: a.employee_skills,
   matchPercent: a.match_percent, experienceMet: a.experience_met, relocation: a.relocation,
   matchedSkills: a.matched_skills, missingSkills: a.missing_skills,
-  releaseDate: a.release_date, status: a.status, statusLabel: a.status === 'SELECTED' && a.effective_date ? `Selected — joining on ${a.effective_date}` : STATUS_LABEL[a.status],
+  releaseDate: a.release_date, status: a.status, statusLabel: statusLabelOf(a),
   appliedAt: a.created_at,
   shortlistReason: a.shortlist_reason ?? null
 });
@@ -38,12 +38,21 @@ applicantsRouter.get('/:id/applicants', async (req, res) => {
     'ORDER BY a.match_percent DESC, a.created_at, a.id');
   const waiting = (await q(`SELECT count(*)::int AS n FROM applications WHERE posting_id = $1 AND status = 'APPLIED'`, [posting.id]))[0]!.n;
   const count = (s: string[]) => rows.filter((r) => s.includes(r.status)).length;
+  // Ended for a reason outside this pipeline: position filled, posting closed or withdrawn, employee left.
+  const closed = ['POSITION_FILLED', 'POSTING_CLOSED', 'POSTING_WITHDRAWN', 'EMPLOYEE_LEFT'];
+  const wasShortlisted = (r: Row) => r.shortlist_decision === 'SHORTLISTED';
   res.json({
     items: rows.slice(offset, offset + limit).map(shape), total: rows.length,
     counts: {
       waitingForCurrentManager: waiting, released: rows.length,
-      awaitingShortlist: count(['MANAGER_APPROVED']), shortlisted: count(['SHORTLISTED', 'IN_INTERVIEWS']), notShortlisted: count(['NOT_SHORTLISTED']),
-      inInterviews: count(['IN_INTERVIEWS']), selected: count(['SELECTED', 'TRANSFERRED'])
+      // released = awaitingShortlist + notShortlisted + shortlisted + closedBeforeShortlist
+      awaitingShortlist: count(['MANAGER_APPROVED']), notShortlisted: count(['NOT_SHORTLISTED']),
+      closedBeforeShortlist: rows.filter((r) => closed.includes(r.status) && !wasShortlisted(r)).length,
+      // shortlisted = everyone ever shortlisted, wherever they are now
+      //             = inInterviews + notSelected + selected + closedAfterShortlist
+      shortlisted: rows.filter(wasShortlisted).length,
+      inInterviews: count(['SHORTLISTED', 'IN_INTERVIEWS']), notSelected: count(['INTERVIEW_REJECTED']), selected: count(['SELECTED', 'TRANSFERRED']),
+      closedAfterShortlist: rows.filter((r) => closed.includes(r.status) && wasShortlisted(r)).length
     }
   });
 });

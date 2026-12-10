@@ -143,4 +143,13 @@ describe('job-posting', () => {
     expect(await names('E1')).toEqual([]);
     expect((await (await as('M1')).post('/api/v1/job-postings').send(body({ department: 'Emerge' }))).status).toBe(403);
   });
+
+  it('names a posting after its role when no title is given (BR-004.2)', async () => {
+    const { title: _omit, ...noTitle } = body();
+    const res = await (await as('M1')).post('/api/v1/job-postings').send(noTitle);
+    expect(res.status).toBe(201);
+    expect(res.body.title).toBe('Senior Engineer');
+    const again = await (await as('M1')).patch(`/api/v1/job-postings/${res.body.id}`).send({ role: 'Lead Engineer' });
+    expect(again.body.title).toBe('Lead Engineer');
+  });
 });

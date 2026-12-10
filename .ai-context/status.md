@@ -46,3 +46,8 @@ Backend and frontend are built for all 14 specs and the API tests pass. Swagger 
 - **BRD v1.1**: the hiring manager shortlists released applicants for interview, or declines them with a reason (BR-007.6 to BR-007.9, BUS-RULE-019). HR interviews only the shortlisted. Progress view now has six stages.
 - **Specs**: applicant-review v1.1 (API03, AC8–AC13), interview-scheduling AC12, application-tracking, notifications, oversight-summary and data-access-control updated. Data-access matrix corrected: HR sees the manager's comment; the Super Administrator sees no individual application (BR-011.5).
 - **Code**: migration `003_shortlisting.sql`, `POST /applications/{id}/shortlist-decision`, statuses SHORTLISTED / NOT_SHORTLISTED, Shortlist buttons on the Applicants page. 150 API tests pass.
+- **job-posting (UI)**: posting form reworked: role replaces the separate title (AC12), searchable role and location, two searchable skill dropdowns with overlap blocked (AC13), per-field validation, label spacing fixed across screens. Skills master list grown to 91 (`004_more_skills.sql`).
+
+### 2026-12-07 (counts)
+- **applicant-review AC14**: "Shortlisted" now counts everyone ever shortlisted, not only those waiting for interview. New counts: not selected after interview, and closed (position filled / posting ended) before or after shortlisting. The numbers add up.
+- **oversight-summary AC7–AC9**: `benchCount` was in the spec but missing from the API; added. New `applications.reached` (how far the period's applications got). Overview labels now say which figures are "in the period" and which are "right now".

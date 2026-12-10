@@ -23,6 +23,7 @@ Tests are written and pass (backend: `apps/api/src/*.test.ts`, run with `npm tes
 | job-posting.UT09 | Unit | AC9 | No must-have | 400 | Automated |
 | job-posting.UT10 | Unit | AC10 | Plain employee | 403 | Automated |
 | job-posting.UT11 | Unit | AC11 | Manager posts for another department; `/me` lists allowed departments | 403 `NOT_ALLOWED_TO_POST`; manager gets own, HR gets served | Automated |
+| job-posting.UT12 | Unit | AC12 | Draft without title; change role | Title = role name | Automated |
 
 ## Negative and edge cases beyond the spec table
 - Request without a session returns 401 where the endpoint needs one.
