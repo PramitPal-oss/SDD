@@ -42,7 +42,7 @@ oversightRouter.get('/summary', requireCapability('CEO', 'CTO', 'HEAD_HR', 'HEAD
               (SELECT count(*)::int FROM applications a
                 WHERE a.status = 'TRANSFERRED' AND a.from_department_id = d.id AND a.transferred_at >= $1 AND a.transferred_at < $2) AS moved_out
          FROM departments d ORDER BY d.name`, range),
-    q(`SELECT count(*) FILTER (WHERE status = 'MANAGER_REJECTED')::int AS manager, count(*) FILTER (WHERE status = 'INTERVIEW_REJECTED')::int AS interview
+    q(`SELECT count(*) FILTER (WHERE status = 'MANAGER_REJECTED')::int AS manager, count(*) FILTER (WHERE status = 'NOT_SHORTLISTED')::int AS shortlist, count(*) FILTER (WHERE status = 'INTERVIEW_REJECTED')::int AS interview
          FROM applications WHERE ended_at >= $1 AND ended_at < $2`, range)
   ]);
   const pending = (await q(`SELECT count(*)::int AS n FROM applications WHERE status = 'APPLIED' AND now() - created_at > interval '5 days'`))[0]!.n;
@@ -59,6 +59,6 @@ oversightRouter.get('/summary', requireCapability('CEO', 'CTO', 'HEAD_HR', 'HEAD
     managerDecisions: { decided: decisions[0]!.decided, averageDaysToDecide: round1(decisions[0]!.avg_days), waitedMoreThanFiveDays: decisions[0]!.over_five, stillWaitingMoreThanFiveDays: pending },
     timeToFill: { filledPostings: fill[0]!.filled, averageDaysToFill: round1(fill[0]!.avg_days) },
     movement: moves.filter((r) => r.moved_in || r.moved_out).map((r) => ({ department: r.department, movedIn: r.moved_in, movedOut: r.moved_out, net: r.moved_in - r.moved_out })),
-    rejections: { byManager: rejections[0]!.manager, afterInterview: rejections[0]!.interview }
+    rejections: { byManager: rejections[0]!.manager, notShortlisted: rejections[0]!.shortlist, afterInterview: rejections[0]!.interview }
   });
 });

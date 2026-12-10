@@ -15,7 +15,7 @@ interface Parsed {
 }
 
 const PORTAL_ROLES = new Set(['CEO', 'CTO', 'HEAD_HR', 'HEAD_OPS']);
-const LIVE = ['APPLIED', 'MANAGER_APPROVED', 'IN_INTERVIEWS', 'SELECTED'];
+const LIVE = ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS', 'SELECTED'];
 const norm = (s: string) => s.trim().toLowerCase();
 
 export async function validateRows(rows: RawRow[]): Promise<{ parsed: Parsed[]; issues: ImportIssue[] }> {

@@ -30,7 +30,7 @@ export interface Application {
   employee: { employeeCode: string; name: string; department: string; location: string; benched: boolean };
   matchPercent: number; experienceMet: boolean; relocation: boolean;
   matchedSkills: Ref[]; missingSkills: Ref[]; appliedAt: string;
-  releaseDate: string | null; effectiveDate: string | null; managerComment?: string; blockedReason: string | null;
+  releaseDate: string | null; effectiveDate: string | null; managerComment?: string; shortlistReason?: string; blockedReason: string | null;
   stages?: Stage[]; pendingWith?: { role: string; name: string | null }; ended?: boolean;
   interviewRounds?: Round[];
 }

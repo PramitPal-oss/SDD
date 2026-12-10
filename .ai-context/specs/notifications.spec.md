@@ -15,9 +15,9 @@ Tell each person what they need to know, in the portal (bell icon) and by email.
 ## Context
 - Builds on: `.ai-context/architecture.md` (§4 Backend, §6 Access control); rules in `.ai-context/constitution.md`
 - Data: `.ai-context/data-model.md`
-- Events and recipients are listed in BRD §12 (apply, manager decision, release date earlier, reminder, interview scheduled / changed, result, selection, transfer complete, posting withdrawn or closed, and similar).
+- Events and recipients are listed in BRD §12 (apply, manager decision, release date earlier, reminder, shortlisted / not shortlisted by the hiring manager, interview scheduled / changed, result, selection, transfer complete, posting withdrawn or closed, and similar).
 - Email goes through SMTP (Mailpit for the demo). A failed email is recorded and visible to HR; it never blocks the business action.
-- Content contains only what the recipient may see: no rejection comment, no other employee's data.
+- Content contains only what the recipient may see: no rejection comment or decline reason, no other employee's data.
 
 ## API Contract
 
@@ -49,7 +49,7 @@ _{ items:[{ id, recipient, type, error, createdAt }], total }_
 2. notifications.AC2 — Given the same event, then an email is sent through SMTP.
 3. notifications.AC3 — Given the mail server is down, then the action still succeeds and the failure is recorded.
 4. notifications.AC4 — Given a notification, when marked read, then the unread count drops.
-5. notifications.AC5 — Given a rejection, then the employee's message does not contain the manager's comment.
+5. notifications.AC5 — Given a rejection or a decline at shortlist, then the employee's message does not contain the manager's comment or the hiring manager's reason.
 6. notifications.AC6 — Given a user, then they see only their own notifications.
 7. notifications.AC7 — Given a manager reminder, then it reaches the manager only.
 8. notifications.AC8 — Given HR, then the failures list shows failed emails for their employees.

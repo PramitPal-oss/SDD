@@ -47,9 +47,9 @@ decisionsRouter.post('/:id/manager-decision', async (req, res) => {
       await tx.q(`UPDATE applications SET status='MANAGER_APPROVED', manager_decision='APPROVED', decided_by=$2, decided_at=$3, release_date=$4 WHERE id=$1`, [a.id, actor.id, now(), input.releaseDate]);
       await audit(tx, actor.id, 'MANAGER_APPROVED', a.id, a.posting_id, { releaseDate: input.releaseDate });
       await notify(tx, [
-        { recipientId: a.employee_id, type: 'MANAGER_APPROVED', title: `Your manager approved your application for ${a.posting_title}`, body: `You are released from ${input.releaseDate}. HR will schedule interviews.`, link: `/applications/${a.public_id}` },
-        { recipientId: a.hiring_manager_id, type: 'APPLICANT_RELEASED', title: `A new applicant for ${a.posting_title}`, body: `${a.employee_name} has been released by their manager and is available from ${input.releaseDate}.`, link: `/postings/${a.posting_public_id}/applicants` },
-        { recipientId: a.hr_id, type: 'MANAGER_APPROVED', title: `Interviews needed: ${a.employee_name}`, body: `${a.employee_name}'s manager approved the application for "${a.posting_title}". Please schedule interviews.`, link: `/hr/interviews/${a.public_id}` }
+        { recipientId: a.employee_id, type: 'MANAGER_APPROVED', title: `Your manager approved your application for ${a.posting_title}`, body: `You are released from ${input.releaseDate}. The hiring manager will now decide whether to shortlist you for interview.`, link: `/applications/${a.public_id}` },
+        { recipientId: a.hiring_manager_id, type: 'APPLICANT_RELEASED', title: `A new applicant for ${a.posting_title}`, body: `${a.employee_name} has been released by their manager and is available from ${input.releaseDate}. Please shortlist for interview, or decline with a reason.`, link: `/postings/${a.posting_public_id}/applicants` },
+        { recipientId: a.hr_id, type: 'MANAGER_APPROVED', title: `Released: ${a.employee_name}`, body: `${a.employee_name}'s manager approved the application for "${a.posting_title}". It is now with the hiring manager for shortlisting.`, link: `/applications/${a.public_id}` }
       ]);
     } else {
       await tx.q(`UPDATE applications SET status='MANAGER_REJECTED', manager_decision='REJECTED', decided_by=$2, decided_at=$3, manager_comment=$4, ended_at=$3 WHERE id=$1`, [a.id, actor.id, now(), input.comment]);
@@ -72,7 +72,7 @@ decisionsRouter.patch('/:id/release-date', async (req, res) => {
   if (!rel.currentManager) throw forbidden('Only the employee’s current manager can change the release date.');
   const { releaseDate } = parse(z.object({ releaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2027-01-31.') }), req.body);
   if (a.status === 'TRANSFERRED') throw unprocessable('RELEASE_DATE_LOCKED', 'The employee has already moved.');
-  if (!a.release_date || !['MANAGER_APPROVED', 'IN_INTERVIEWS', 'SELECTED'].includes(a.status)) throw conflict('NO_RELEASE_DATE', 'This application has no release date to change.');
+  if (!a.release_date || !['MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS', 'SELECTED'].includes(a.status)) throw conflict('NO_RELEASE_DATE', 'This application has no release date to change.');
   if (releaseDate < today()) throw new AppError(400, 'VALIDATION_ERROR', 'The request is not valid.', [{ field: 'releaseDate', message: 'The release date must be today or later.' }]);
   if (releaseDate >= a.release_date) throw unprocessable('RELEASE_DATE_NOT_EARLIER', 'A release date can only be brought earlier.');
   await withTx(async (tx) => {

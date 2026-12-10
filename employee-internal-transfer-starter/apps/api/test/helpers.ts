@@ -120,4 +120,12 @@ export async function openPosting(poster: string, overrides: Record<string, unkn
   return created.body.id as string;
 }
 
+/** The posting's hiring manager shortlists a released application, so HR can interview (BR-007.9). */
+export async function shortlist(app: string): Promise<void> {
+  const row = (await q(`SELECT hm.employee_code FROM applications a JOIN job_postings p ON p.id = a.posting_id
+                         JOIN employees hm ON hm.id = p.hiring_manager_id WHERE a.public_id = $1`, [app]))[0];
+  const res = await (await as(row!.employee_code as string)).post(`/api/v1/applications/${app}/shortlist-decision`).send({ decision: 'SHORTLISTED' });
+  if (res.status !== 200) throw new Error(`could not shortlist ${app}: ${res.status} ${JSON.stringify(res.body)}`);
+}
+
 export const closeDb = () => db.end();

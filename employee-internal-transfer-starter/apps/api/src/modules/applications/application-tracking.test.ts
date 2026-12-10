@@ -1,4 +1,4 @@
-import { as, closeDb, daysFromNow, openPosting, resetDb, seedOrg } from '../../../test/helpers.js';
+import { as, closeDb, daysFromNow, openPosting, resetDb, seedOrg, shortlist } from '../../../test/helpers.js';
 import { composeProgress } from './tracking.composer.js';
 
 beforeEach(async () => { await resetDb(); await seedOrg(); });
@@ -38,11 +38,14 @@ describe('application-tracking', () => {
     const { app } = await applied();
     const e1 = await as('E1');
     let body = (await e1.get(`/api/v1/applications/${app}`)).body;
-    expect(body.stages.map((s: { name: string }) => s.name)).toEqual(['Applied', 'Manager review', 'Interviews', 'Selected', 'Transferred']);
-    expect(states(body)).toEqual(['DONE', 'CURRENT', 'PENDING', 'PENDING', 'PENDING']);
+    expect(body.stages.map((s: { name: string }) => s.name)).toEqual(['Applied', 'Manager review', 'Shortlist', 'Interviews', 'Selected', 'Transferred']);
+    expect(states(body)).toEqual(['DONE', 'CURRENT', 'PENDING', 'PENDING', 'PENDING', 'PENDING']);
     await (await as('M1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(9) });
     body = (await e1.get(`/api/v1/applications/${app}`)).body;
-    expect(states(body)).toEqual(['DONE', 'DONE', 'CURRENT', 'PENDING', 'PENDING']);
+    expect(states(body)).toEqual(['DONE', 'DONE', 'CURRENT', 'PENDING', 'PENDING', 'PENDING']);
+    await shortlist(app);
+    body = (await e1.get(`/api/v1/applications/${app}`)).body;
+    expect(states(body)).toEqual(['DONE', 'DONE', 'DONE', 'CURRENT', 'PENDING', 'PENDING']);
   });
 
   it('UT05 names the reason when an application has ended', async () => {
@@ -50,13 +53,15 @@ describe('application-tracking', () => {
     await (await as('E1')).post(`/api/v1/applications/${app}/withdrawal`).send();
     const body = (await (await as('E1')).get(`/api/v1/applications/${app}`)).body;
     expect(body.statusLabel).toBe('Withdrawn');
-    expect(states(body)).toEqual(['DONE', 'ENDED', 'PENDING', 'PENDING', 'PENDING']);
+    expect(states(body)).toEqual(['DONE', 'ENDED', 'PENDING', 'PENDING', 'PENDING', 'PENDING']);
   });
 
   it('UT06 says who the application is pending with', async () => {
     const { app } = await applied();
     expect((await (await as('E1')).get(`/api/v1/applications/${app}`)).body.pendingWith).toEqual({ role: 'CURRENT_MANAGER', name: 'M1 Test' });
     await (await as('M1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(9) });
+    expect((await (await as('E1')).get(`/api/v1/applications/${app}`)).body.pendingWith).toEqual({ role: 'HIRING_MANAGER', name: 'M2 Test' });
+    await shortlist(app);
     expect((await (await as('E1')).get(`/api/v1/applications/${app}`)).body.pendingWith).toEqual({ role: 'HR', name: 'H1 Test' });
   });
 
@@ -77,15 +82,18 @@ describe('application-tracking', () => {
   it('marks the manager stage skipped for a Bench employee', async () => {
     const { app } = await applied('B1');
     const body = (await (await as('B1')).get(`/api/v1/applications/${app}`)).body;
-    expect(states(body)).toEqual(['DONE', 'SKIPPED', 'CURRENT', 'PENDING', 'PENDING']);
+    expect(states(body)).toEqual(['DONE', 'SKIPPED', 'CURRENT', 'PENDING', 'PENDING', 'PENDING']);
   });
 
-  it('composes the five stages for each status', () => {
+  it('composes the six stages for each status', () => {
     const progress = (status: string, extra = {}) => composeProgress({ status, manager_decision: null, is_bench: false, ...extra }).stages.map((s) => s.state);
-    expect(progress('SELECTED')).toEqual(['DONE', 'DONE', 'DONE', 'CURRENT', 'PENDING']);
-    expect(progress('TRANSFERRED')).toEqual(['DONE', 'DONE', 'DONE', 'DONE', 'DONE']);
-    expect(progress('INTERVIEW_REJECTED')).toEqual(['DONE', 'DONE', 'ENDED', 'PENDING', 'PENDING']);
-    expect(progress('MANAGER_REJECTED')).toEqual(['DONE', 'ENDED', 'PENDING', 'PENDING', 'PENDING']);
-    expect(progress('POSITION_FILLED', { manager_decision: 'APPROVED' })).toEqual(['DONE', 'DONE', 'ENDED', 'PENDING', 'PENDING']);
+    expect(progress('SELECTED')).toEqual(['DONE', 'DONE', 'DONE', 'DONE', 'CURRENT', 'PENDING']);
+    expect(progress('TRANSFERRED')).toEqual(['DONE', 'DONE', 'DONE', 'DONE', 'DONE', 'DONE']);
+    expect(progress('SHORTLISTED')).toEqual(['DONE', 'DONE', 'DONE', 'CURRENT', 'PENDING', 'PENDING']);
+    expect(progress('NOT_SHORTLISTED')).toEqual(['DONE', 'DONE', 'ENDED', 'PENDING', 'PENDING', 'PENDING']);
+    expect(progress('INTERVIEW_REJECTED')).toEqual(['DONE', 'DONE', 'DONE', 'ENDED', 'PENDING', 'PENDING']);
+    expect(progress('MANAGER_REJECTED')).toEqual(['DONE', 'ENDED', 'PENDING', 'PENDING', 'PENDING', 'PENDING']);
+    expect(progress('POSITION_FILLED', { manager_decision: 'APPROVED' })).toEqual(['DONE', 'DONE', 'ENDED', 'PENDING', 'PENDING', 'PENDING']);
+    expect(progress('POSITION_FILLED', { manager_decision: 'APPROVED', shortlist_decision: 'SHORTLISTED' })).toEqual(['DONE', 'DONE', 'DONE', 'ENDED', 'PENDING', 'PENDING']);
   });
 });

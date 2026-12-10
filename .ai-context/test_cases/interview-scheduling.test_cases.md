@@ -24,6 +24,7 @@ Tests are written and pass (backend: `apps/api/src/*.test.ts`, run with `npm tes
 | interview-scheduling.UT10 | Integration | AC9 | Concurrent selections | One 200, one 409 | Automated |
 | interview-scheduling.UT11 | Unit | AC10 | Selected | Others ended | Automated |
 | interview-scheduling.UT12 | Unit | AC11 | Reschedule | Notification | Automated |
+| interview-scheduling.UT13 | Unit | AC12 | Schedule before shortlist | 409 NOT_IN_INTERVIEW_STAGE | Automated |
 
 ## Negative and edge cases beyond the spec table
 - Request without a session returns 401 where the endpoint needs one.

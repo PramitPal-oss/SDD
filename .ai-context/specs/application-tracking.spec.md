@@ -10,7 +10,7 @@ In Review v1.0
 .ai-context/BRD.md#BRD-011
 
 ## Intent
-Show employee, manager and HR where an application stands, in five plain stages, and who it is waiting on.
+Show employee, manager and HR where an application stands, in six plain stages, and who it is waiting on.
 
 ## Context
 - Builds on: `.ai-context/architecture.md` (§4 Backend, §6 Access control); rules in `.ai-context/constitution.md`
@@ -28,11 +28,11 @@ _{ items:[...], total }_
 { "applicationId":"APP-000001", "posting":{...}, "matchPercent":82, "status":"IN_INTERVIEWS",
   "statusLabel":"Released by the current manager",
   "stages":[{ "name":"Applied","state":"DONE" },{ "name":"Manager review","state":"DONE" },
-            { "name":"Interviews","state":"CURRENT" },{ "name":"Selected","state":"PENDING" },{ "name":"Transferred","state":"PENDING" }],
+            { "name":"Shortlist","state":"DONE" }, { "name":"Interviews","state":"CURRENT" },{ "name":"Selected","state":"PENDING" },{ "name":"Transferred","state":"PENDING" }],
   "pendingWith":{ "role":"HR", "name":"Nikhil Rao" }, "ended":false,
   "releaseDate":"2027-02-15", "effectiveDate":null, "interviewRounds":[...] }
 ```
-Stage states: DONE, CURRENT, PENDING, SKIPPED (Bench has no manager step), ENDED. `pendingWith.role` is `CURRENT_MANAGER` or `HR`.
+Stage states: DONE, CURRENT, PENDING, SKIPPED (Bench has no manager step), ENDED. `pendingWith.role` is `CURRENT_MANAGER` (APPLIED), `HIRING_MANAGER` (MANAGER_APPROVED, awaiting shortlist) or `HR` (SHORTLISTED, IN_INTERVIEWS). The hiring manager's decline reason (`shortlistReason`) follows the same rule as the manager's comment: hiring manager and HR only.
 The manager's rejection comment (`managerComment`) is returned only to the current manager and the employee's HR, never to the employee.
 
 **Exceptions:**

@@ -23,7 +23,7 @@ hrInterviewsRouter.get('/interviews', requireCapability('HR', 'HRVP'), async (re
   const { limit, offset } = paging(req);
   const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : null;
   const where = `hr.hr_id = $1 AND a.status = ANY($2)`;
-  const statuses = status ? [status] : ['MANAGER_APPROVED', 'IN_INTERVIEWS', 'SELECTED'];
+  const statuses = status ? [status] : ['SHORTLISTED', 'IN_INTERVIEWS', 'SELECTED'];
   const total = (await q(`SELECT count(*)::int AS n FROM applications a JOIN employee_effective_hr hr ON hr.employee_id = a.employee_id WHERE ${where}`, [actor.id, statuses]))[0]!.n;
   const rows = await findApplicationRows(where, [actor.id, statuses, limit, offset], 'ORDER BY a.created_at, a.id LIMIT $3 OFFSET $4');
   const rounds = rows.length ? await q('SELECT * FROM interview_rounds WHERE application_id = ANY($1) ORDER BY seq', [rows.map((r) => r.id)]) : [];
@@ -73,7 +73,8 @@ interviewsRouter.post('/:id/interview-rounds', async (req, res) => {
   const actor = actorOf(req);
   const a = await applicationForHr(String(req.params.id), actor.id, actor);
   const input = parse(roundInput, req.body);
-  if (!['MANAGER_APPROVED', 'IN_INTERVIEWS'].includes(a.status)) throw conflict('NOT_IN_INTERVIEW_STAGE', 'This application is not at the interview stage.');
+  // HR interviews only applicants the hiring manager has shortlisted (BR-007.9).
+  if (!['SHORTLISTED', 'IN_INTERVIEWS'].includes(a.status)) throw conflict('NOT_IN_INTERVIEW_STAGE', 'This application has not been shortlisted for interview.');
   future(input.scheduledAt);
   const open = (await q('SELECT 1 FROM interview_rounds WHERE application_id = $1 AND cancelled = false AND result IS NULL', [a.id]))[0];
   if (open) throw conflict('ROUND_PENDING', 'Record the result of the current round before adding another.');

@@ -54,7 +54,7 @@ applicationsRouter.post('/:id/withdrawal', async (req, res) => {
   const actor = actorOf(req);
   const a = await findApplication(String(req.params.id));
   if (!a || a.employee_id !== actor.id) throw notFound('APPLICATION_NOT_FOUND', 'Application not found.');
-  if (!['APPLIED', 'MANAGER_APPROVED', 'IN_INTERVIEWS'].includes(a.status)) throw conflict('APPLICATION_NOT_WITHDRAWABLE', 'This application can no longer be withdrawn.');
+  if (!['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS'].includes(a.status)) throw conflict('APPLICATION_NOT_WITHDRAWABLE', 'This application can no longer be withdrawn.');
   await withTx(async (tx) => {
     await tx.q(`UPDATE applications SET status = 'WITHDRAWN', ended_at = now() WHERE id = $1`, [a.id]);
     await audit(tx, actor.id, 'WITHDRAWN', a.id, a.posting_id);

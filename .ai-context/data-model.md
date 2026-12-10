@@ -1,7 +1,7 @@
 # Data Model — Internal Job Mobility Portal
 
 ## 1. Purpose
-The tables behind the specs, as built. The schema is plain SQL in `apps/api/migrations/001_schema.sql` (tables) and `002_reference_data.sql` (departments, locations, roles, starter skills and the Super Administrator). Both can be re-run safely.
+The tables behind the specs, as built. The schema is plain SQL in `apps/api/migrations/001_schema.sql` (tables), `002_reference_data.sql` (departments, locations, roles, starter skills and the Super Administrator) and `003_shortlisting.sql` (the hiring manager's shortlist, BRD v1.1). All can be re-run safely.
 
 ## 2. Overview
 ```text
@@ -34,7 +34,7 @@ notifications        sessions
 | `skills` | `name`, `name_key` (unique), `retired` |
 | `job_postings` | Public id `JOB-nnnnnn`; poster, hiring manager, department, location, role, openings, min and max experience, closing date, status, `closed_reason`, `needs_reassignment` |
 | `job_posting_skills` | `kind` MUST or GOOD |
-| `applications` | Public id `APP-nnnnnn`; status; match percent, experience flag and skill snapshot frozen at applying; `manager_decision` (APPROVED / REJECTED / SKIPPED), comment, release and effective dates, previous manager, source department, `blocked_reason` |
+| `applications` | Public id `APP-nnnnnn`; status; match percent, experience flag and skill snapshot frozen at applying; `manager_decision` (APPROVED / REJECTED / SKIPPED), comment, `shortlist_decision` (SHORTLISTED / NOT_SHORTLISTED), `shortlist_reason`, who decided and when, release and effective dates, previous manager, source department, `blocked_reason` |
 | `application_reminders` | Who reminded and when |
 | `interview_rounds` | `seq`, `name`, `scheduled_at`, `mode` (IN_PERSON / ONLINE), `venue_or_link`, `interviewers`, `notes`, `result` (PASSED / FAILED / NO_SHOW), `feedback`, `cancelled` |
 | `notifications` | Recipient, type, title, body, link, read time, `email_status` (PENDING / SENT / FAILED / NOT_APPLICABLE), email error |
@@ -42,8 +42,8 @@ notifications        sessions
 
 ## 4. Status values
 - **Posting:** DRAFT, OPEN, CLOSED (closing date or filled), WITHDRAWN.
-- **Application, live:** APPLIED (with the current manager), MANAGER_APPROVED (released, with HR), IN_INTERVIEWS, SELECTED, TRANSFERRED.
-- **Application, ended:** MANAGER_REJECTED, INTERVIEW_REJECTED, WITHDRAWN, POSITION_FILLED, POSTING_CLOSED, POSTING_WITHDRAWN, EMPLOYEE_LEFT.
+- **Application, live:** APPLIED (with the current manager), MANAGER_APPROVED (released, with the hiring manager to shortlist), SHORTLISTED (with HR to interview), IN_INTERVIEWS, SELECTED, TRANSFERRED.
+- **Application, ended:** MANAGER_REJECTED, NOT_SHORTLISTED, INTERVIEW_REJECTED, WITHDRAWN, POSITION_FILLED, POSTING_CLOSED, POSTING_WITHDRAWN, EMPLOYEE_LEFT.
 
 ## 5. Constraints
 - One live application per employee (partial unique index `applications_one_active_per_employee`).

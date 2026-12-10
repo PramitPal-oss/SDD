@@ -1,8 +1,8 @@
 import { q, type Row } from '../../db/pool.js';
 import type { Actor } from '../access/actor.js';
 
-export const LIVE_STATUSES = ['APPLIED', 'MANAGER_APPROVED', 'IN_INTERVIEWS', 'SELECTED'];
-export const REJECTED_STATUSES = ['MANAGER_REJECTED', 'INTERVIEW_REJECTED'];
+export const LIVE_STATUSES = ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS', 'SELECTED'];
+export const REJECTED_STATUSES = ['MANAGER_REJECTED', 'NOT_SHORTLISTED', 'INTERVIEW_REJECTED'];
 
 const SELECT = `
   SELECT a.*, p.public_id AS posting_public_id, p.title AS posting_title, p.openings, p.status AS posting_status,
@@ -47,11 +47,13 @@ export const canSee = (r: Relations): boolean => r.employee || r.currentManager 
 
 export const STATUS_LABEL: Record<string, string> = {
   APPLIED: 'Applied — with the current manager',
-  MANAGER_APPROVED: 'Released by the current manager',
+  MANAGER_APPROVED: 'Released — with the hiring manager for shortlisting',
+  SHORTLISTED: 'Shortlisted for interview',
   IN_INTERVIEWS: 'In interviews',
   SELECTED: 'Selected',
   TRANSFERRED: 'Transferred',
   MANAGER_REJECTED: 'Not approved by the current manager',
+  NOT_SHORTLISTED: 'Not shortlisted for interview',
   INTERVIEW_REJECTED: 'Not selected after interview',
   WITHDRAWN: 'Withdrawn',
   POSITION_FILLED: 'Position filled',
@@ -80,6 +82,9 @@ export function shapeApplication(a: Row, rel: Relations) {
     decidedAt: a.decided_at,
     // The comment is for management and HR. The employee only learns that the manager did not approve (BR-006.3).
     ...(a.manager_comment && (rel.currentManager || rel.hr) ? { managerComment: a.manager_comment } : {}),
+    shortlistDecision: a.shortlist_decision,
+    // The decline reason is for the hiring manager and HR. The employee only learns they were not shortlisted (BR-007.7).
+    ...(a.shortlist_reason && (rel.hiringManager || rel.hr) ? { shortlistReason: a.shortlist_reason } : {}),
     blockedReason: a.blocked_reason,
     endedAt: a.ended_at,
     transferredAt: a.transferred_at

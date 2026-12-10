@@ -1,4 +1,4 @@
-import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg, sent } from '../../../test/helpers.js';
+import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg, sent, shortlist } from '../../../test/helpers.js';
 import { q } from '../../db/pool.js';
 
 beforeEach(async () => { await resetDb(); await seedOrg(); });
@@ -7,11 +7,12 @@ afterAll(closeDb);
 const at = (days: number, hour = 10) => `${daysFromNow(days)}T${String(hour).padStart(2, '0')}:00:00Z`;
 const round = (extra: object = {}) => ({ name: 'Technical', scheduledAt: at(3), mode: 'ONLINE', venueOrLink: 'https://meet.example/abc', interviewers: ['Ravi', 'Sana'], ...extra });
 
-async function released(opts: { openings?: number; who?: string } = {}) {
+async function released(opts: { openings?: number; who?: string; shortlisted?: boolean } = {}) {
   const posting = await openPosting('M2', { department: 'Emerge', openings: opts.openings ?? 1 });
   const who = opts.who ?? 'E1';
   const app = (await (await as(who)).post(`/api/v1/job-openings/${posting}/applications`).send()).body.applicationId as string;
   if (who !== 'B1') await (await as('M1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(10) });
+  if (opts.shortlisted !== false) await shortlist(app);
   return { posting, app };
 }
 const hr = async () => as('H1');
@@ -129,6 +130,7 @@ describe('interview-scheduling', () => {
     for (const who of ['E1', 'E7']) {
       const app = (await (await as(who)).post(`/api/v1/job-openings/${posting}/applications`).send()).body.applicationId as string;
       await (await as('M1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(10) });
+      await shortlist(app);
       const r = await schedule(app);
       await result(app, r.body.id, 'PASSED');
       apps.push(app);
@@ -188,7 +190,18 @@ describe('interview-scheduling', () => {
     const posting = await openPosting('M2', { department: 'Emerge' });
     const app = (await (await as('H1')).post(`/api/v1/job-openings/${posting}/applications`).send()).body.applicationId as string;
     await (await as('V1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(5) });
+    await shortlist(app);
     expect((await (await as('H1')).post(`/api/v1/applications/${app}/interview-rounds`).send(round())).status).toBe(403);
     expect((await (await as('V1')).post(`/api/v1/applications/${app}/interview-rounds`).send(round())).status).toBe(201);
+  });
+
+  it('UT13 refuses to schedule a round before the hiring manager shortlists (BR-007.9)', async () => {
+    const { app } = await released({ shortlisted: false });
+    const res = await schedule(app);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('NOT_IN_INTERVIEW_STAGE');
+    expect((await (await hr()).get('/api/v1/hr/interviews')).body.items).toHaveLength(0);
+    await shortlist(app);
+    expect((await schedule(app)).status).toBe(201);
   });
 });

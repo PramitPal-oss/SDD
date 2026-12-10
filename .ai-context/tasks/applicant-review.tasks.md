@@ -19,6 +19,12 @@
 - [x] applicant-review.T05 — Applicants tab
     — Acceptance: applicant-review.AC1
     — State: In Review
+- [x] applicant-review.T06 — Shortlist decision: tests (RED), migration 003, route, notifications
+    — Acceptance: applicant-review.AC8–applicant-review.AC13, applicant-review.API03
+    — State: In Review
+- [x] applicant-review.T07 — Shortlist and decline buttons on the Applicants page
+    — Acceptance: applicant-review.AC8, applicant-review.AC9
+    — State: In Review
 
 ## Task rules
 - One task at a time, referenced by ID. Task states: Not Started, In Progress, In Review, Merged.

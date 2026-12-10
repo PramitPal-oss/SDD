@@ -24,6 +24,7 @@ An index of every endpoint and the specification that owns its contract. This is
 |---|---|---|
 | GET | `/api/v1/job-postings/{id}/applicants?limit=&offset=` | [applicant-review](specs/applicant-review.spec.md) |
 | GET | `/api/v1/job-postings/{id}/applicants/{applicationId}` | [applicant-review](specs/applicant-review.spec.md) |
+| POST | `/api/v1/applications/{id}/shortlist-decision` | [applicant-review](specs/applicant-review.spec.md) |
 | GET | `/api/v1/applications/{id}` | [application-tracking](specs/application-tracking.spec.md) |
 | GET | `/api/v1/reference` | [job-posting](specs/job-posting.spec.md) |
 | GET | `/api/v1/me` | [data-access-control](specs/data-access-control.spec.md) |

@@ -17,7 +17,8 @@ const shape = (a: Record<string, any>) => ({
   matchPercent: a.match_percent, experienceMet: a.experience_met, relocation: a.relocation,
   matchedSkills: a.matched_skills, missingSkills: a.missing_skills,
   releaseDate: a.release_date, status: a.status, statusLabel: a.status === 'SELECTED' && a.effective_date ? `Selected — joining on ${a.effective_date}` : STATUS_LABEL[a.status],
-  appliedAt: a.created_at
+  appliedAt: a.created_at,
+  shortlistReason: a.shortlist_reason ?? null
 });
 
 /** Only the posting's hiring manager sees applicants. Everyone else is told the posting does not exist. */
@@ -39,7 +40,11 @@ applicantsRouter.get('/:id/applicants', async (req, res) => {
   const count = (s: string[]) => rows.filter((r) => s.includes(r.status)).length;
   res.json({
     items: rows.slice(offset, offset + limit).map(shape), total: rows.length,
-    counts: { waitingForCurrentManager: waiting, released: rows.length, inInterviews: count(['MANAGER_APPROVED', 'IN_INTERVIEWS']), selected: count(['SELECTED', 'TRANSFERRED']) }
+    counts: {
+      waitingForCurrentManager: waiting, released: rows.length,
+      awaitingShortlist: count(['MANAGER_APPROVED']), shortlisted: count(['SHORTLISTED', 'IN_INTERVIEWS']), notShortlisted: count(['NOT_SHORTLISTED']),
+      inInterviews: count(['IN_INTERVIEWS']), selected: count(['SELECTED', 'TRANSFERRED'])
+    }
   });
 });
 

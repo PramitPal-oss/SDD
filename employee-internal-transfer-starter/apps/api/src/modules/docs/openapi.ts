@@ -71,18 +71,19 @@ const schemas: Record<string, Json> = {
     description: str(), matchPercent: int({ minimum: 0, maximum: 100 }), experienceMet: bool(), relocation: bool(), missingMustHave: int(),
     mustHaveSkills: arrayOf(obj({ id: str(), name: str(), matched: bool() })), goodToHaveSkills: arrayOf(obj({ id: str(), name: str(), matched: bool() })), applied: bool()
   }),
-  ApplicationStatus: str({ enum: ['APPLIED', 'MANAGER_APPROVED', 'IN_INTERVIEWS', 'SELECTED', 'TRANSFERRED', 'MANAGER_REJECTED', 'INTERVIEW_REJECTED', 'WITHDRAWN', 'POSITION_FILLED', 'POSTING_CLOSED', 'POSTING_WITHDRAWN', 'EMPLOYEE_LEFT'] }),
+  ApplicationStatus: str({ enum: ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS', 'SELECTED', 'TRANSFERRED', 'MANAGER_REJECTED', 'NOT_SHORTLISTED', 'INTERVIEW_REJECTED', 'WITHDRAWN', 'POSITION_FILLED', 'POSTING_CLOSED', 'POSTING_WITHDRAWN', 'EMPLOYEE_LEFT'] }),
   Application: obj({
     applicationId: str({ example: 'APP-000001' }), status: ref('ApplicationStatus'), statusLabel: str({ example: 'Selected — joining on 2027-02-15' }),
     posting: obj({ id: str(), title: str(), department: str(), location: str(), role: str() }),
     employee: obj({ employeeCode: str(), name: str(), department: str(), location: str(), benched: bool() }),
     matchPercent: int(), experienceMet: bool(), relocation: bool(), matchedSkills: arrayOf(ref('SkillRef')), missingSkills: arrayOf(ref('SkillRef')),
     appliedAt: str({ format: 'date-time' }), releaseDate: date(), effectiveDate: date(), managerDecision: str({ nullable: true, enum: ['APPROVED', 'REJECTED', 'SKIPPED'] }),
-    managerComment: str({ description: 'Only the current manager and the employee’s HR receive this field' }), blockedReason: str({ nullable: true })
+    managerComment: str({ description: 'Only the current manager and the employee’s HR receive this field' }),
+    shortlistDecision: str({ nullable: true, enum: ['SHORTLISTED', 'NOT_SHORTLISTED'] }), shortlistReason: str({ description: 'Only the hiring manager and the employee’s HR receive this field' }), blockedReason: str({ nullable: true })
   }),
   Progress: obj({
-    stages: arrayOf(obj({ name: str({ enum: ['Applied', 'Manager review', 'Interviews', 'Selected', 'Transferred'] }), state: str({ enum: ['DONE', 'CURRENT', 'PENDING', 'SKIPPED', 'ENDED'] }) })),
-    pendingWith: obj({ role: str({ enum: ['CURRENT_MANAGER', 'HR'] }), name: str({ nullable: true }) }), ended: bool()
+    stages: arrayOf(obj({ name: str({ enum: ['Applied', 'Manager review', 'Shortlist', 'Interviews', 'Selected', 'Transferred'] }), state: str({ enum: ['DONE', 'CURRENT', 'PENDING', 'SKIPPED', 'ENDED'] }) })),
+    pendingWith: obj({ role: str({ enum: ['CURRENT_MANAGER', 'HIRING_MANAGER', 'HR'] }), name: str({ nullable: true }) }), ended: bool()
   }),
   InterviewRound: obj({
     id: str({ format: 'uuid' }), seq: int(), name: str({ example: 'Technical' }), scheduledAt: str({ format: 'date-time' }), mode: str({ enum: ['IN_PERSON', 'ONLINE'] }),
@@ -102,7 +103,7 @@ const schemas: Record<string, Json> = {
     managerDecisions: obj({ decided: int(), averageDaysToDecide: { type: 'number', nullable: true }, waitedMoreThanFiveDays: int(), stillWaitingMoreThanFiveDays: int() }),
     timeToFill: obj({ filledPostings: int(), averageDaysToFill: { type: 'number', nullable: true } }),
     movement: arrayOf(obj({ department: str(), movedIn: int(), movedOut: int(), net: int() })),
-    rejections: obj({ byManager: int(), afterInterview: int() })
+    rejections: obj({ byManager: int(), notShortlisted: int(), afterInterview: int() })
   })
 };
 
@@ -152,7 +153,7 @@ const paths: Record<string, Record<string, Json>> = {
   '/api/v1/job-postings/{id}/reassignment': { post: op({ tag: 'Job postings', summary: 'HR hands a posting to a new owner', description: 'For a posting whose owner left or moved (`needsReassignment`).', params: [postingId],
     request: body(obj({ ownerCode: str({ example: 'M3' }) }, ['ownerCode'])), responses: { '200': R.ok(ref('Posting')), '404': e404, '409': R.err('POSTING_NOT_ACTIVE'), '422': R.err('INVALID_OWNER') } }) },
   '/api/v1/job-postings/{id}/applicants': { get: op({ tag: 'Applicants', summary: 'Released applicants, ranked by match (hiring manager only)', description: 'Applicants still waiting for their own manager are counted, never listed.',
-    params: [postingId, ...paging], responses: { '200': R.ok(obj({ items: arrayOf(ref('Applicant')), total: int(), counts: obj({ waitingForCurrentManager: int(), released: int(), inInterviews: int(), selected: int() }) })), '404': e404 } }) },
+    params: [postingId, ...paging], responses: { '200': R.ok(obj({ items: arrayOf(ref('Applicant')), total: int(), counts: obj({ waitingForCurrentManager: int(), released: int(), awaitingShortlist: int(), shortlisted: int(), notShortlisted: int(), inInterviews: int(), selected: int() }) })), '404': e404 } }) },
   '/api/v1/job-postings/{id}/applicants/{applicationId}': { get: op({ tag: 'Applicants', summary: 'One released applicant', params: [postingId, idParam('applicationId', 'APP-000001', 'Application number')],
     responses: { '200': R.ok(ref('Applicant')), '404': e404 } }) },
 
@@ -173,6 +174,10 @@ const paths: Record<string, Record<string, Json>> = {
     responses: { '200': R.ok(ref('Application')), '400': R.invalid, '403': e403, '404': e404, '409': R.err('NO_RELEASE_DATE'), '422': R.err('RELEASE_DATE_NOT_EARLIER or RELEASE_DATE_LOCKED') } }) },
   '/api/v1/applications/{id}/reminders': { post: op({ tag: 'Manager decision', summary: 'HR reminds the manager (bell icon)', description: 'At most one every 5 days. No escalation.', params: [appId],
     responses: { '201': R.ok(obj({ sentAt: str({ format: 'date-time' }) })), '403': e403, '404': e404, '409': R.err('NOT_PENDING_MANAGER'), '429': R.err('REMINDER_TOO_SOON') } }) },
+
+  '/api/v1/applications/{id}/shortlist-decision': { post: op({ tag: 'Applicants', summary: 'Shortlist for interview, or decline with a reason (hiring manager)', description: 'For a released applicant (or a Bench applicant). HR can schedule interviews only after shortlisting. The reason is never shown to the employee.', params: [appId],
+    request: body({ oneOf: [obj({ decision: str({ enum: ['SHORTLISTED'] }) }, ['decision']), obj({ decision: str({ enum: ['NOT_SHORTLISTED'] }), reason: str({ maxLength: 500 }) }, ['decision', 'reason'])] }),
+    responses: { '200': R.ok(ref('Application')), '400': R.invalid, '403': e403, '404': e404, '409': R.err('NOT_AWAITING_SHORTLIST') } }) },
 
   '/api/v1/hr/interviews': { get: op({ tag: 'Interviews', summary: 'HR worklist: applications at the interview stage', params: [query('status', ref('ApplicationStatus'), 'Defaults to released, in interviews and selected'), ...paging],
     responses: { '200': R.ok(page(obj({ applicationId: str(), interviewRounds: arrayOf(ref('InterviewRound')) }))), '403': e403 } }) },

@@ -4,13 +4,13 @@
 .ai-context/specs/application-tracking.spec.md
 
 ## Architecture Approach
-Feature code lives under `apps/api/src/features/` and `apps/web/src/`. No new service or datastore is added.
+Feature code lives under `apps/api/src/modules/` and `apps/web/src/features/`. No new service or datastore is added.
 
 | Part | Where | Responsibility |
 |---|---|---|
 | Routes | `applications/tracking.routes.ts` | List by view, detail |
-| Composer | `tracking.composer.ts` | Turns status into five stages, “pending with”, end reason |
-| Web | `Progress page with the five-stage bar` |  |
+| Composer | `tracking.composer.ts` | Turns status into six stages (Applied, Manager review, Shortlist, Interviews, Selected, Transferred), “pending with”, end reason |
+| Web | `Progress page with the six-stage bar` |  |
 
 Decisions:
 - Stages are derived from the status; nothing extra is stored.

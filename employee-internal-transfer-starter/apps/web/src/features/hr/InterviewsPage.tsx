@@ -49,7 +49,7 @@ function Card1({ a }: { a: Application }) {
   });
   const select = useMutation({ mutationFn: () => post(`/applications/${a.applicationId}/selection`), onSuccess: () => qc.invalidateQueries() });
   const canSelect = a.status === 'IN_INTERVIEWS' && rounds.length > 0 && rounds.every((r) => r.result === 'PASSED');
-  const open = a.status === 'IN_INTERVIEWS' || a.status === 'MANAGER_APPROVED';
+  const open = a.status === 'IN_INTERVIEWS' || a.status === 'SHORTLISTED';
 
   return (
     <Card><CardContent className="space-y-3">
@@ -89,11 +89,11 @@ export function InterviewsPage() {
   const list = useQuery({ queryKey: ['interviews'], queryFn: () => get<Page<Application>>('/hr/interviews', { limit: 50 }) });
   return (
     <>
-      <PageTitle title="Interviews" hint="Applications released by their managers. Schedule rounds, record results, then select." />
+      <PageTitle title="Interviews" hint="Applicants the hiring manager has shortlisted. Schedule rounds, record results, then select." />
       {list.isPending && <Loading />}
       <ErrorNote error={list.error} />
       <div className="space-y-3">
-        {list.data?.items.length === 0 && <Empty>No applications are at the interview stage yet.</Empty>}
+        {list.data?.items.length === 0 && <Empty>Nobody is shortlisted for interview yet. The hiring manager shortlists from the posting’s applicants.</Empty>}
         {list.data?.items.map((a) => <Card1 key={a.applicationId} a={a} />)}
       </div>
     </>

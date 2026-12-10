@@ -59,10 +59,11 @@ export function ApplicationsPage({ view }: { view: 'mine' | 'team' | 'assigned' 
                   <div className="flex gap-1"><MatchBadge percent={a.matchPercent} /><StatusBadge status={a.status} label={a.statusLabel} /></div>
                 </div>
                 {a.stages && <Stages stages={a.stages} />}
-                {live && a.pendingWith && <p className="text-sm">Waiting for: <b>{a.pendingWith.role === 'HR' ? 'HR' : 'current manager'}{a.pendingWith.name ? ` (${a.pendingWith.name})` : ''}</b></p>}
+                {live && a.pendingWith && <p className="text-sm">Waiting for: <b>{a.pendingWith.role === 'HR' ? 'HR' : a.pendingWith.role === 'HIRING_MANAGER' ? 'hiring manager (shortlisting)' : 'current manager'}{a.pendingWith.name ? ` (${a.pendingWith.name})` : ''}</b></p>}
                 {a.releaseDate && <p className="text-sm">Release date: {fmtDate(a.releaseDate)}{a.effectiveDate && <> · Joining: <b>{fmtDate(a.effectiveDate)}</b></>}</p>}
                 {a.blockedReason && <Alert variant="destructive"><AlertDescription>Transfer is on hold: {a.blockedReason.replaceAll('_', ' ').toLowerCase()}. HR is looking into it.</AlertDescription></Alert>}
                 {a.managerComment && <p className="bg-muted/50 rounded-md p-2 text-sm"><b>Manager's note:</b> {a.managerComment}</p>}
+                {a.shortlistReason && <p className="bg-muted/50 rounded-md p-2 text-sm"><b>Not shortlisted because:</b> {a.shortlistReason}</p>}
                 {a.interviewRounds?.length ? (
                   <ul className="text-sm">
                     {a.interviewRounds.filter((r) => !r.cancelled).map((r) => (
@@ -71,7 +72,7 @@ export function ApplicationsPage({ view }: { view: 'mine' | 'team' | 'assigned' 
                   </ul>
                 ) : null}
                 <div className="flex gap-2">
-                  {view === 'mine' && live && ['APPLIED', 'MANAGER_APPROVED', 'IN_INTERVIEWS'].includes(a.status) && (
+                  {view === 'mine' && live && ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS'].includes(a.status) && (
                     <Button size="sm" variant="outline" disabled={act.isPending} onClick={() => { if (confirm('Withdraw this application?')) act.mutate({ id: a.applicationId, what: 'withdrawal' }); }}>Withdraw</Button>
                   )}
                   {isHr && view === 'assigned' && a.status === 'APPLIED' && (

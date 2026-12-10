@@ -4,7 +4,7 @@
 .ai-context/specs/employee-data-import.spec.md
 
 ## Architecture Approach
-Feature code lives under `apps/api/src/features/` and `apps/web/src/`. No new service or datastore is added.
+Feature code lives under `apps/api/src/modules/` and `apps/web/src/features/`. No new service or datastore is added.
 
 | Part | Where | Responsibility |
 |---|---|---|

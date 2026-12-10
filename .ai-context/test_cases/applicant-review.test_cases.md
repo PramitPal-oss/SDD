@@ -19,6 +19,12 @@ Tests are written and pass (backend: `apps/api/src/*.test.ts`, run with `npm tes
 | applicant-review.UT05 | Unit | AC5 | Other manager, HR poster | 404 | Automated |
 | applicant-review.UT06 | Unit | AC6 | Tie | Earlier first | Automated |
 | applicant-review.UT07 | Unit | AC7 | Detail | No comment field | Automated |
+| applicant-review.UT08 | Unit | AC8 | Shortlist a released applicant | SHORTLISTED; employee and HR notified | Automated |
+| applicant-review.UT09 | Unit | AC9 | Decline with reason | NOT_SHORTLISTED; employee sees no reason; HR sees reason | Automated |
+| applicant-review.UT10 | Unit | AC10 | Decline without reason | 400 | Automated |
+| applicant-review.UT11 | Unit | AC11 | HR or current manager tries to decide | 403 or 404 | Automated |
+| applicant-review.UT12 | Unit | AC12 | Decide on APPLIED, or twice | 404, then 409 NOT_AWAITING_SHORTLIST | Automated |
+| applicant-review.UT13 | Unit | AC13 | Re-apply after decline | 409 PREVIOUSLY_REJECTED | Automated |
 
 ## Negative and edge cases beyond the spec table
 - Request without a session returns 401 where the endpoint needs one.

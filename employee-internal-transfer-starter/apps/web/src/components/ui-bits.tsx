@@ -34,7 +34,7 @@ export function MatchBadge({ percent }: { percent: number }) {
 }
 
 const TONE: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'default'> = {
-  SELECTED: 'success', TRANSFERRED: 'success', MANAGER_APPROVED: 'default', IN_INTERVIEWS: 'default', APPLIED: 'warning',
+  SELECTED: 'success', TRANSFERRED: 'success', MANAGER_APPROVED: 'warning', SHORTLISTED: 'default', IN_INTERVIEWS: 'default', APPLIED: 'warning',
   OPEN: 'success', DRAFT: 'secondary', CLOSED: 'secondary', WITHDRAWN: 'secondary'
 };
 export function StatusBadge({ status, label }: { status: string; label?: string }) {

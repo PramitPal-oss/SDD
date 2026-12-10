@@ -1,4 +1,4 @@
-import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg, sent, serves } from '../../../test/helpers.js';
+import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg, sent, serves, shortlist } from '../../../test/helpers.js';
 import { q } from '../../db/pool.js';
 import { processDueTransfers } from './transfers.service.js';
 
@@ -16,6 +16,7 @@ async function selected(who = 'E1', releaseInDays = 10, posting?: string) {
     await (await as(mgr)).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(releaseInDays) });
   }
   const hrUser = who === 'H1' ? 'V1' : 'H1';
+  await shortlist(app);
   const r = await (await as(hrUser)).post(`/api/v1/applications/${app}/interview-rounds`).send({ name: 'Final', scheduledAt: at(2), mode: 'ONLINE', interviewers: ['X'] });
   await (await as(hrUser)).post(`/api/v1/applications/${app}/interview-rounds/${r.body.id}/result`).send({ result: 'PASSED' });
   const sel = await (await as(hrUser)).post(`/api/v1/applications/${app}/selection`).send();
@@ -75,6 +76,7 @@ describe('transfer-execution', () => {
     const posting = await openPosting('M2', { department: 'Emerge' });
     const app = (await (await as('H3')).post(`/api/v1/job-openings/${posting}/applications`).send()).body.applicationId as string;
     await (await as('M1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(1) });
+    await shortlist(app);
     const r = await (await as('V1')).post(`/api/v1/applications/${app}/interview-rounds`).send({ name: 'F', scheduledAt: at(1), mode: 'ONLINE', interviewers: ['X'] });
     await (await as('V1')).post(`/api/v1/applications/${app}/interview-rounds/${r.body.id}/result`).send({ result: 'PASSED' });
     await (await as('V1')).post(`/api/v1/applications/${app}/selection`).send();

@@ -10,7 +10,7 @@ interface Summary {
   managerDecisions: { decided: number; averageDaysToDecide: number | null; waitedMoreThanFiveDays: number; stillWaitingMoreThanFiveDays: number };
   timeToFill: { filledPostings: number; averageDaysToFill: number | null };
   movement: { department: string; movedIn: number; movedOut: number; net: number }[];
-  rejections: { byManager: number; afterInterview: number };
+  rejections: { byManager: number; notShortlisted: number; afterInterview: number };
 }
 
 const Tile = ({ label, value, hint }: { label: string; value: string | number; hint?: string }) => (
@@ -37,6 +37,7 @@ export function OversightPage() {
           <Tile label="Average time to fill" value={avg(s.timeToFill.averageDaysToFill)} hint={`${s.timeToFill.filledPostings} filled`} />
           <Tile label="Manager decision time" value={avg(s.managerDecisions.averageDaysToDecide)} hint={`${s.managerDecisions.stillWaitingMoreThanFiveDays} waiting over 5 days`} />
           <Tile label="Rejected by managers" value={s.rejections.byManager} />
+          <Tile label="Not shortlisted" value={s.rejections.notShortlisted} />
           <Tile label="Rejected after interview" value={s.rejections.afterInterview} />
         </div>
         <Card>

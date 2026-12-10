@@ -33,9 +33,11 @@ One shared check decides who can see a record (data-access-control). Capabilitie
 ```text
 Draft ─publish─> OPEN ─closing date / filled / withdrawn─> CLOSED or WITHDRAWN
 
-Application: APPLIED ─approve─> MANAGER_APPROVED ─first round─> IN_INTERVIEWS ─select─> SELECTED ─effective date─> TRANSFERRED
-                │                                          │
-                └─reject─> MANAGER_REJECTED                └─failed round─> INTERVIEW_REJECTED
+Application: APPLIED ─approve─> MANAGER_APPROVED ─shortlist─> SHORTLISTED ─first round─> IN_INTERVIEWS ─select─> SELECTED ─effective date─> TRANSFERRED
+                │                       │                                          │
+                └─reject─> MANAGER_     └─decline (reason)─> NOT_SHORTLISTED      └─failed round─> INTERVIEW_REJECTED
+                           REJECTED
+Current manager approves or rejects; the hiring manager shortlists or declines; HR interviews only the shortlisted.
 Bench employees start at MANAGER_APPROVED (no manager step).
 Other endings: WITHDRAWN, POSITION_FILLED, POSTING_CLOSED, POSTING_WITHDRAWN, EMPLOYEE_LEFT.
 ```

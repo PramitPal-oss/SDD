@@ -3,7 +3,7 @@ import { today } from '../../lib/clock.js';
 import { notify } from '../notifications/notifications.service.js';
 
 /** Applications a posting ending can still affect. A selected employee stays selected (BR-008.7). */
-export const ENDABLE = ['APPLIED', 'MANAGER_APPROVED', 'IN_INTERVIEWS'];
+export const ENDABLE = ['APPLIED', 'MANAGER_APPROVED', 'SHORTLISTED', 'IN_INTERVIEWS'];
 
 type Ending = { status: 'POSITION_FILLED' | 'POSTING_CLOSED' | 'POSTING_WITHDRAWN'; only?: string[]; text: string };
 

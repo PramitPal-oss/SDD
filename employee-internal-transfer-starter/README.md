@@ -13,9 +13,10 @@ Employee sees openings ranked by match % → applies
       ↓
 Current manager approves (with a release date) or rejects      (a Bench employee skips this)
       ↓
-Hiring manager sees released applicants, best match first
+Hiring manager sees released applicants, best match first →
+   shortlists the ones to interview, or declines with a reason
       ↓
-HR schedules interview rounds, records results → selects
+HR schedules interview rounds for the shortlisted, records results → selects
       ↓
 On the effective date the employee moves to the new team
       ↓
@@ -60,7 +61,7 @@ docker compose up -d --build
 
 | Who | Role in the demo |
 |---|---|
-| Kavita Rao (E030) | Manager in Emerge: posts and publishes a job |
+| Kavita Rao (E030) | Manager in Emerge: posts and publishes a job, then shortlists applicants (Job postings → Applicants) |
 | Amit Kulkarni (E042) | Employee in Insurance: sees the opening, applies |
 | Suresh Patil (E040) | Amit's manager: approves with a release date |
 | Nikhil Rao (E012) | Amit's HR: schedules rounds, records results, selects |

@@ -29,11 +29,13 @@ Make sure each person sees only the data their role needs, and that unseen recor
 
 | Data | Employee | Current manager | Hiring manager | Assigned HR | Heads | Super Admin |
 |---|---|---|---|---|---|---|
-| Own application | Yes | – | – | – | – | Yes |
-| Application of a direct report | – | Yes | – | – | – | Yes |
-| Applicants to own posting (released only) | – | – | Yes | – | – | Yes |
-| Employee's applications (assigned) | – | – | – | Yes | – | Yes |
-| Manager's rejection comment | – | Yes | – | – | – | Yes |
+| Own application | Yes | – | – | – | – | – |
+| Application of a direct report | – | Yes | – | – | – | – |
+| Applicants to own posting (released only) | – | – | Yes | – | – | – |
+| Employee's applications (assigned) | – | – | – | Yes | – | – |
+| Manager's rejection comment | – | Yes | – | Yes | – | – |
+| Hiring manager's decline reason (not shortlisted) | – | – | Yes | Yes | – | – |
+| Shortlist or decline a released applicant | – | – | Yes | – | – | – |
 | Totals by department | – | – | – | – | Yes | Yes |
 
 **Exceptions:**

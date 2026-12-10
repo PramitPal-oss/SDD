@@ -4,10 +4,11 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Status** | Final — all business decisions confirmed |
-| **Date** | 2026-12-07 |
+| **Date** | 2026-12-10 |
 | **Applies to** | The Employee Internal Transfer Digital Journey |
+| **Change in 1.1** | The hiring manager shortlists released applicants for interview, or declines them with a reason (BR-007.6 to BR-007.9). HR interviews only shortlisted applicants |
 
 ---
 
@@ -81,7 +82,7 @@ manager or an HR user can also apply for a job.
 |---|---|
 | **Employee** | Keeps their skills and experience current through the source system, browses postings, applies, withdraws, follows progress |
 | **Current manager** | The employee's reporting manager. Approves or rejects the employee's application, and sets the release date |
-| **Hiring manager** | The manager who owns a posting. Reviews applicants who were released. Posts jobs for their own department |
+| **Hiring manager** | The manager who owns a posting. Reviews applicants who were released and shortlists those to interview, or declines them with a reason. Posts jobs for their own department |
 | **HR** | The employee's Assigned HR. Schedules interviews, records results, can remind a manager who has not decided. May also post jobs for departments they serve |
 | **HR Vice President** | The department's HR escalation. Acts as HR for an HR user's own application, and where an HR user would otherwise be their own HR |
 | **Super Administrator** | Imports employee data and maintains the skills master list. Takes no part in individual applications |
@@ -139,12 +140,12 @@ either present or absent: there are no proficiency levels.
 | 3. Discover | An employee sees open postings ranked by match |
 | 4. Apply | The employee applies. Their match is recorded at that moment |
 | 5. Current-manager decision | The current manager approves with a release date, or rejects with a comment. A Bench employee skips this |
-| 6. Review | The hiring manager sees the released applicants, ranked by match |
-| 7. Interview | HR schedules any number of rounds and records each result |
+| 6. Shortlist | The hiring manager sees the released applicants, ranked by match, and shortlists those to interview or declines the rest with a reason |
+| 7. Interview | HR schedules any number of rounds for shortlisted applicants and records each result |
 | 8. Selection | HR marks the employee Selected, or the application is rejected |
 | 9. Transfer | On the effective date the employee moves, and everyone is told |
 
-The employee's progress screen shows five stages: **Applied → Manager review → Interviews → Selected → Transferred**,
+The employee's progress screen shows six stages: **Applied → Manager review → Shortlist → Interviews → Selected → Transferred**,
 with a "Pending with" line naming who acts next.
 
 ---
@@ -291,7 +292,11 @@ experience and reporting line.
   release date and the flags from BR-005.5 and BR-005.10.
 - **BR-007.3** The hiring manager sees **no** salary, performance rating or reason for applying.
 - **BR-007.5** An applicant on the Bench is tagged **Bench**, so the hiring manager sees they are available straight away.
-- **BR-007.4** The hiring manager follows each applicant's status read-only. Interview scheduling and results belong to HR.
+- **BR-007.4** Interview scheduling and results belong to HR. After shortlisting, the hiring manager follows each applicant's status read-only.
+- **BR-007.6** The hiring manager decides, for each released applicant, whether to **shortlist** them for interview or **decline** them. They need not interview everyone.
+- **BR-007.7** Declining needs a **reason**. The reason is visible to the hiring manager and HR. The employee sees only that they were not shortlisted.
+- **BR-007.8** A declined application ends, and the employee cannot apply to that posting again (BR-005.9). The shortlist decision is final.
+- **BR-007.9** HR schedules interviews only for shortlisted applicants. A Bench employee goes straight to the hiring manager's shortlist.
 
 ### BRD-008: Interview Scheduling and Selection
 
@@ -301,7 +306,7 @@ experience and reporting line.
 
 **Requirements**
 
-- **BR-008.1** The employee's **Assigned HR** schedules interviews from the application. For an HR user's own
+- **BR-008.1** The employee's **Assigned HR** schedules interviews for a **shortlisted** application. For an HR user's own
   application, the HR Vice President does.
 - **BR-008.2** A round has a name, a date and time, a mode (in person or a link), interviewer names and notes. Scheduling
   a round emails the employee and adds an in-app notice.
@@ -358,7 +363,7 @@ experience and reporting line.
 
 **Requirements**
 
-- **BR-011.1** The employee sees their application as the five stages in §7 and who it is pending with.
+- **BR-011.1** The employee sees their application as the six stages in §7 and who it is pending with.
 - **BR-011.2** The current manager sees their employees' applications awaiting decision, and a history of past ones.
 - **BR-011.3** The hiring manager sees their posting's applicants, and counts by stage.
 - **BR-011.4** HR sees the applications of the employees they are assigned to, with the interview schedule, and
@@ -415,7 +420,7 @@ shortlist; the heads may choose to revisit this (§16).
   - the **average days** a current manager takes to decide, and how many decisions have waited more than 5 days;
   - the **average days** from publishing a posting to its last opening being filled;
   - **employees moved in and out** of each department, and the net change;
-  - rejections by stage: manager, interview.
+  - rejections by stage: manager, shortlist, interview.
 - **BR-014.4** Figures are by department, **not by named manager**. Reporting on individual managers is not part of this version.
 - **BR-014.5** The summary reads the same records the journey writes; it holds no figures of its own.
 
@@ -438,15 +443,17 @@ shortlist; the heads may choose to revisit this (§16).
 |---|---|---|
 | **Applied** | Submitted; with the current manager | No |
 | **Manager approved** | Released, with a release date; visible to the hiring manager | No |
+| **Shortlisted** | The hiring manager chose them for interview; with HR to schedule | No |
 | **In interviews** | At least one round scheduled | No |
 | **Selected** | Selected; joining on the effective date | No |
 | **Transferred** | The move has taken effect | Yes |
 | **Manager rejected** | The current manager did not approve | Yes |
+| **Not shortlisted** | The hiring manager declined them, with a reason | Yes |
 | **Interview rejected** | A round was failed | Yes |
 | **Withdrawn** | The employee withdrew | Yes |
 | **Position filled / Posting closed / Posting withdrawn** | The posting ended first | Yes |
 
-A Bench employee moves from **Applied** straight to **In interviews**.
+A Bench employee skips the current manager: their application starts as released (**Manager approved**) and goes straight to the hiring manager's shortlist.
 
 ---
 
@@ -471,6 +478,7 @@ A Bench employee moves from **Applied** straight to **In interviews**.
 | BUS-RULE-015 | No one approves their own application; their reporting manager decides, and the HR Vice President acts as HR for an HR user's own. |
 | BUS-RULE-016 | An HR user's own transfer cannot complete while it leaves a department and location they serve with no HR. |
 | BUS-RULE-018 | The oversight summary shows totals by department and never an individual application. |
+| BUS-RULE-019 | HR interviews only applicants the hiring manager has shortlisted. Declining a released applicant needs a reason. |
 | BUS-RULE-017 | A posting's poster, hiring manager and department are fixed when it is published. |
 
 ---
@@ -514,6 +522,8 @@ Every row below is an in-app notice **and** an email.
 | Manager approves, with release date | Employee, hiring manager, HR |
 | Manager brings the release date earlier | Employee, hiring manager, HR |
 | Manager rejects | Employee (status only), HR |
+| Hiring manager shortlists | Employee, HR |
+| Hiring manager declines (not shortlisted) | Employee (status only), HR |
 | Interview scheduled, rescheduled or cancelled | Employee |
 | A round fails | Employee, HR |
 | Selected | Employee, current manager, hiring manager |
@@ -536,6 +546,8 @@ Every row below is an in-app notice **and** an email.
 | A repeat import | Replaces profiles; a missing employee is inactive and their applications end | Decided |
 | The applicant is rejected by their manager | Application ends; can apply elsewhere; cannot re-apply to this posting | Decided |
 | The posting fills while a decision is pending | Application ends as "Position filled" | Decided |
+| The hiring manager has more released applicants than they want to interview | They shortlist some and decline the rest with a reason; HR interviews only the shortlisted | Decided |
+| The hiring manager declines an applicant | Application ends; the employee sees "not shortlisted" without the reason; cannot re-apply to this posting | Decided |
 | The posting is withdrawn with live applications | They end; people are told | Decided |
 | A published posting has a mistake | Withdraw and repost | Decided |
 | Two employees are selected for the last opening at once | The second is refused | Decided |
@@ -608,14 +620,16 @@ None. The release date can never be moved later; a manager who cannot spare the 
 2. An employee sees only open postings, ranked, with the match percentage and flags, and can apply to one at a time.
 3. The current manager's decision, with a release date, is the only way an applicant reaches the hiring manager,
    except a Bench employee.
-4. HR can schedule any number of rounds, and each scheduling sends an email and an in-app notice.
-5. Selecting up to the number of openings closes the posting and removes it from every employee's list.
-6. The transfer takes effect on the later of the release date and the date of selection, and the employee's record
+4. The hiring manager can shortlist some released applicants and decline others with a reason, and HR can schedule
+   interviews only for the shortlisted.
+5. HR can schedule any number of rounds, and each scheduling sends an email and an in-app notice.
+6. Selecting up to the number of openings closes the posting and removes it from every employee's list.
+7. The transfer takes effect on the later of the release date and the date of selection, and the employee's record
    changes on that date.
-7. A rejected employee cannot re-apply to the same posting, and does not see it again.
-8. No person sees an application they have no part in.
-9. A file with an unknown skill is rejected whole, with the row and column named.
-10. The organisation heads can open a summary of totals by department and period, and never see an individual application.
+8. A rejected employee cannot re-apply to the same posting, and does not see it again.
+9. No person sees an application they have no part in.
+10. A file with an unknown skill is rejected whole, with the row and column named.
+11. The organisation heads can open a summary of totals by department and period, and never see an individual application.
 
 ---
 
@@ -627,7 +641,8 @@ None. The release date can never be moved later; a manager who cannot spare the 
 | The match formula (70/30) and that experience is a check, not a score | **Business** | Heads |
 | One active application; no re-application after rejection | **Business** | Heads |
 | Who decides release; reminder and no escalation | **Business** | Heads |
-| The five-stage progress view; no Payroll, IT or Facilities steps | **Business** | Heads |
+| The hiring manager shortlists before HR interviews; a decline needs a reason | **Business** | Heads |
+| The six-stage progress view; no Payroll, IT or Facilities steps | **Business** | Heads |
 | Where the match is computed, and how a stored percentage is kept | **Technical** | Engineering (plan) |
 | How two simultaneous selections for the last opening are prevented | **Technical** | Engineering (plan) |
 | How and when the effective date is applied | **Technical** | Engineering (plan) |

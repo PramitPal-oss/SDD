@@ -30,7 +30,7 @@ Success 200:
   "managerDecisions":{ "decided":20, "averageDaysToDecide":2.5, "waitedMoreThanFiveDays":3, "stillWaitingMoreThanFiveDays":1 },
   "timeToFill":{ "filledPostings":4, "averageDaysToFill":12.0 },
   "movement":[{ "department":"Data Labs", "movedIn":2, "movedOut":1, "net":1 }],
-  "rejections":{ "byManager":5, "afterInterview":2 } }
+  "rejections":{ "byManager":5, "notShortlisted":3, "afterInterview":2 } }
 ```
 
 **Exceptions:**

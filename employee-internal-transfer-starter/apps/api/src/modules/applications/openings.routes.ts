@@ -107,6 +107,10 @@ openingsRouter.post('/:id/applications', async (req, res) => {
       if (!bench) {
         await notify(tx, [{ recipientId: actor.managerId, type: 'APPLICATION_RECEIVED', title: `${actor.name} applied for ${posting.title}`,
           body: `${actor.name} has applied for "${posting.title}". Please approve with a release date, or reject.`, link: `/decisions/${app.public_id}` }]);
+      } else {
+        // A Bench employee needs no release, so they go straight to the hiring manager's shortlist (BR-007.9).
+        await notify(tx, [{ recipientId: posting.hiring_manager_id, type: 'APPLICANT_RELEASED', title: `A new applicant for ${posting.title}`,
+          body: `${actor.name} (on the Bench, available now) applied for "${posting.title}". Please shortlist for interview, or decline with a reason.`, link: `/postings/${posting.public_id}/applicants` }]);
       }
       return app;
     });

@@ -1,4 +1,5 @@
-import { as, closeDb, openPosting, resetDb, seedOrg, daysFromNow, mkEmployee } from '../../../test/helpers.js';
+import { as, closeDb, openPosting, resetDb, seedOrg, daysFromNow, mkEmployee, sent } from '../../../test/helpers.js';
+import { q } from '../../db/pool.js';
 
 beforeEach(async () => { await resetDb(); await seedOrg(); });
 afterAll(closeDb);
@@ -71,5 +72,79 @@ describe('applicant-review', () => {
     expect(res.status).toBe(200);
     expect(JSON.stringify(res.body)).not.toMatch(/comment/i);
     expect((await (await as('M2')).get(`/api/v1/job-postings/${posting}/applicants/APP-999999`)).status).toBe(404);
+  });
+
+  const decide = async (who: string, app: string, body: object) => (await as(who)).post(`/api/v1/applications/${app}/shortlist-decision`).send(body);
+  const notesFor = async (code: string) => q(`SELECT n.type, n.title, n.body FROM notifications n JOIN employees e ON e.id = n.recipient_id WHERE e.employee_code = $1 ORDER BY n.created_at`, [code]);
+
+  it('UT08 shortlists a released applicant and tells the employee and HR', async () => {
+    const { posting, apply } = await setup();
+    const app = await apply('E1'); await release(app);
+    sent.length = 0;
+    const res = await decide('M2', app, { decision: 'SHORTLISTED' });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('SHORTLISTED');
+    expect((await notesFor('E1')).map((n) => n.type)).toContain('SHORTLISTED');
+    expect((await notesFor('H1')).map((n) => n.type)).toContain('SHORTLISTED');
+    expect((await (await as('M2')).get(`/api/v1/job-postings/${posting}/applicants`)).body.counts).toMatchObject({ shortlisted: 1, awaitingShortlist: 0 });
+    expect((await (await as('H1')).get('/api/v1/hr/interviews')).body.items.map((i: { applicationId: string }) => i.applicationId)).toEqual([app]);
+  });
+
+  it('UT09 declines with a reason that only the hiring manager and HR see', async () => {
+    const { apply } = await setup();
+    const app = await apply('E1'); await release(app);
+    const res = await decide('M2', app, { decision: 'NOT_SHORTLISTED', reason: 'Needs stronger SQL' });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('NOT_SHORTLISTED');
+    expect(res.body.shortlistReason).toBe('Needs stronger SQL');
+    const mine = (await (await as('E1')).get(`/api/v1/applications/${app}`)).body;
+    expect(mine.status).toBe('NOT_SHORTLISTED');
+    expect(JSON.stringify(mine)).not.toContain('Needs stronger SQL');
+    expect(JSON.stringify(await notesFor('E1'))).not.toContain('Needs stronger SQL');
+    expect((await (await as('H1')).get(`/api/v1/applications/${app}`)).body.shortlistReason).toBe('Needs stronger SQL');
+    expect(JSON.stringify(await notesFor('H1'))).toContain('Needs stronger SQL');
+  });
+
+  it('UT10 needs a reason to decline', async () => {
+    const { apply } = await setup();
+    const app = await apply('E1'); await release(app);
+    const res = await decide('M2', app, { decision: 'NOT_SHORTLISTED', reason: ' ' });
+    expect(res.status).toBe(400);
+  });
+
+  it('UT11 lets only the hiring manager decide', async () => {
+    const { apply } = await setup();
+    const app = await apply('E1'); await release(app);
+    expect((await decide('H1', app, { decision: 'SHORTLISTED' })).status).toBe(403);
+    expect((await decide('M1', app, { decision: 'SHORTLISTED' })).status).toBe(403);
+    expect((await decide('E1', app, { decision: 'SHORTLISTED' })).status).toBe(403);
+    expect((await decide('E3', app, { decision: 'SHORTLISTED' })).status).toBe(404);
+  });
+
+  it('UT12 refuses a decision before release, or a second decision', async () => {
+    const { apply } = await setup();
+    const app = await apply('E1');
+    expect((await decide('M2', app, { decision: 'SHORTLISTED' })).status).toBe(404);
+    await release(app);
+    expect((await decide('M2', app, { decision: 'SHORTLISTED' })).status).toBe(200);
+    const again = await decide('M2', app, { decision: 'NOT_SHORTLISTED', reason: 'changed my mind' });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('NOT_AWAITING_SHORTLIST');
+  });
+
+  it('UT13 stops a declined employee applying to the same posting again', async () => {
+    const { posting, apply } = await setup();
+    const app = await apply('E1'); await release(app);
+    await decide('M2', app, { decision: 'NOT_SHORTLISTED', reason: 'Not this time' });
+    const again = await (await as('E1')).post(`/api/v1/job-openings/${posting}/applications`).send();
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('PREVIOUSLY_REJECTED');
+  });
+
+  it('puts a Bench applicant straight on the hiring manager’s shortlist', async () => {
+    const posting = await openPosting('M1', { department: 'Data Labs', mustHaveSkills: ['Java'] });
+    const app = (await (await as('B1')).post(`/api/v1/job-openings/${posting}/applications`).send()).body.applicationId as string;
+    expect((await notesFor('M1')).map((n) => n.type)).toContain('APPLICANT_RELEASED');
+    expect((await decide('M1', app, { decision: 'SHORTLISTED' })).status).toBe(200);
   });
 });

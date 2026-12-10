@@ -1,4 +1,4 @@
-import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg } from '../../../test/helpers.js';
+import { as, closeDb, daysFromNow, mkEmployee, openPosting, resetDb, seedOrg, shortlist } from '../../../test/helpers.js';
 import { q } from '../../db/pool.js';
 import { processDueTransfers } from '../transfers/transfers.service.js';
 
@@ -13,6 +13,7 @@ async function journey(who: string, outcome: 'transfer' | 'manager-reject') {
     return;
   }
   await (await as('M1')).post(`/api/v1/applications/${app}/manager-decision`).send({ decision: 'APPROVED', releaseDate: daysFromNow(0) });
+  await shortlist(app);
   const r = await (await as('H1')).post(`/api/v1/applications/${app}/interview-rounds`).send({ name: 'F', scheduledAt: `${daysFromNow(2)}T10:00:00Z`, mode: 'ONLINE', interviewers: ['X'] });
   await (await as('H1')).post(`/api/v1/applications/${app}/interview-rounds/${r.body.id}/result`).send({ result: 'PASSED' });
   await (await as('H1')).post(`/api/v1/applications/${app}/selection`).send();
@@ -27,7 +28,7 @@ describe('oversight-summary', () => {
     expect(res.status).toBe(200);
     expect(res.body.postings.totals.published).toBe(2);
     expect(res.body.applications.total).toBe(2);
-    expect(res.body.rejections).toEqual({ byManager: 1, afterInterview: 0 });
+    expect(res.body.rejections).toEqual({ byManager: 1, notShortlisted: 0, afterInterview: 0 });
     expect(res.body.timeToFill.filledPostings).toBe(1);
     expect(res.body.managerDecisions.decided).toBe(2);
   });
